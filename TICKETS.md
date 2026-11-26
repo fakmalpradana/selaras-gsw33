@@ -53,7 +53,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - sonnet-data: validasi skema, isi default (`crest0_m` null bila tak ada sumber), rasterisasi penghalang `barrier_<id>` ke grid (indeks sel per ruas → `structures_cells.json`).
 **Terima:** valid terhadap skema; setiap ruas punya sel penghalang kontinu (tanpa celah diagonal untuk 8-tetangga).
 
-### [ ] T07 Kerangka web (sonnet-coder)
+### [x] T07 Kerangka web (sonnet-coder)
 - Layout: scene Cesium (tengah), panel kontrol (kiri), indikator (kanan), timeline 2026–2100 + play (bawah).
 - State store tunggal (zustand atau signal sederhana): tahun, SSP, persentil, skenario penurunan, level pasut, η, struktur aktif + parameternya, konektivitas 4/8, mode bandingkan.
 - Loader aset sesuai kontrak; badge status per layer.
