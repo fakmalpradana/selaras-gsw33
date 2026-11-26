@@ -25,7 +25,7 @@ Header (`dem.json`, `vel.json`, `vel_sigma.json`, `sea.json`):
 - `origin_x/origin_y` = pojok kiri-atas; baris dari utara ke selatan.
 - `dem.bin`: Z_g pada epoch `epoch` (t_d), cm.
 - `vel.bin`: kecepatan vertikal, **mm/tahun**, negatif = turun (`units: "mm/yr"`).
-- `vel_sigma.bin`: simpangan baku kecepatan, mm/tahun.
+- `vel_sigma.bin`: simpangan baku kecepatan dalam **0,01 mm/tahun** (`units: "0.01 mm/yr"`), karena σ formal InSAR < 1 mm/thn akan hilang bila dibulatkan ke mm. (Perubahan sesi utama, 26 Nov.)
 - `sea.bin`: `dtype: "uint8"`, 1 = sel laut terbuka (benih flood fill), 0 = lainnya.
 
 ## 2. `tide.json`

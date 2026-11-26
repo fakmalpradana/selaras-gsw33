@@ -58,6 +58,7 @@
    "enum": [
     "cm",
     "mm/yr",
+    "0.01 mm/yr",
     "bool"
    ]
   },
