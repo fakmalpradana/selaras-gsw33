@@ -31,7 +31,7 @@
    ],
    "assumptions": [
     "Tipe pasut dari Formzahl F = (K1 + O1)/(M2 + S2). Diurnal/campuran dominan diurnal → MHHW; semidiurnal → MHWS. HAT/LAT dari prediksi 19 tahun.",
-    "ΔSLR antar dekade diinterpolasi linear.",
+    "ΔSLR antar dekade diinterpolasi linear; di luar 2020–2100 nilai dijepit ke dekade terdekat (tidak diekstrapolasi).",
     "MSL dihitung untuk 1995–2014 bila rekaman tersedia; jika tidak, selisih terhadap baseline AR6 dicatat (`msl_offset_to_ar6_baseline_m`).",
     "Konteks: rob besar Nov 2007 terjadi saat beberapa mekanisme pasang abnormal bertemu [takagi2016]; v1 mengestimasi η dari GEV residu tahunan."
    ],
@@ -77,7 +77,8 @@
    "assumptions": [
     "Tren berlanjut: g(t) = t − t_d",
     "Pengendalian air tanah mulai t_p, waktu paruh τ: untuk t > t_p,",
-    "Berhenti di t_s: g(t) = min(t, t_s) − t_d"
+    "Berhenti di t_s: g(t) = min(t, t_s) − t_d",
+    "Untuk t ≤ t_p, skenario pengendalian sama dengan tren berlanjut. Syarat: t_p ≥ t_d dan t_s ≥ t_d (input di bawah t_d dijepit ke t_d), sehingga g(t_d) = 0 di ketiga skenario."
    ],
    "limitations": [],
    "refs": [
@@ -115,7 +116,9 @@
    ],
    "params": [],
    "assumptions": [
-    "Flood fill BFS dari `sea.bin`; default 4-tetangga, opsi 8-tetangga. Aturan konektivitas dan resolusi DEM sangat memengaruhi luas genangan [poulter2008].",
+    "Flood fill BFS dari sel `sea.bin` di tepi AOI, merambat melalui sel laut dan sel darat basah; default 4-tetangga, opsi 8-tetangga.",
+    "Sel struktur yang terhalang tidak pernah menjadi benih atau jalur rambat, termasuk bila berada di atas sel laut. Sel laut yang tidak terjangkau (laguna di belakang GSW tertutup) diperlakukan sebagai darat biasa; v0 mengasumsikan muka air laguna dijaga pompa.",
+    "Sel laut (benih) tidak dihitung sebagai genangan. Sel basah diberi kedalaman minimum 1 cm sehingga d > 0 ⇔ basah. Aturan konektivitas dan resolusi DEM sangat memengaruhi luas genangan [poulter2008].",
     "Sel struktur k terhalang bila t ≥ e_k dan C_k(t) ≥ WL(t).",
     "Kedalaman: d(x,t) = WL(t) − Z_g(x,t).",
     "Model bathtub tidak memperhitungkan gesekan dan durasi aliran, sehingga cenderung melebih-lebihkan genangan, terutama di daerah datar [flowtub]. Hasil = \"genangan potensial\"."

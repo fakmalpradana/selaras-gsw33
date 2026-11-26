@@ -3,7 +3,15 @@ name = "pipeline"
 version = "0.1.0"
 requires-python = ">=3.11,<3.13"
 dependencies = [
-  "numpy", "rasterio", "geopandas", "pyproj", "shapely", "utide", "xarray", "jsonschema",
+  "numpy",
+  "rasterio",
+  "geopandas",
+  "pyproj",
+  "shapely",
+  "utide",
+  "xarray",
+  "jsonschema",
+  "netcdf4>=1.7.5.1.post1",
 ]
 
 [dependency-groups]

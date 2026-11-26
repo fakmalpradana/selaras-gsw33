@@ -59,7 +59,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - Loader aset sesuai kontrak; badge status per layer.
 **Terima:** scene tampil di AOI; menggeser timeline mengubah state (terlihat di panel debug).
 
-### [ ] T08 Mesin genangan (sonnet-coder)
+### [x] T08 Mesin genangan (sonnet-coder)
 - `core/projections.ts`: WL(t), Z_g(x,t) untuk 3 skenario g(t), C_k(t), freeboard — persis METHODS.md §1–3.
 - `core/hydro.ts`: BFS dari `sea.bin`, 4/8-tetangga, penghalang aktif bila C_k(t) ≥ WL(t) dan t ≥ e_k; output Int16 kedalaman (cm) + statistik.
 - `worker/flood.worker.ts` dengan transferable buffers.
