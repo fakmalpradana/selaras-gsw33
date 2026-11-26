@@ -98,7 +98,8 @@ export function runFlood(grid: FloodGrid, structures: readonly StructureInput[],
     }
     const d = dem[j];
     if (d === NODATA) return;
-    const z = zgCm(d, vel[j], p.g);
+    const v = vel[j];
+    const z = zgCm(d, v === NODATA ? 0 : v, p.g); // METHODS §2: v nodata -> v = 0 (unknown, flagged in UI)
     if (z >= wlCm) return;
     const dd = Math.round(wlCm - z);
     depth[j] = dd < 1 ? 1 : dd > 32767 ? 32767 : dd;

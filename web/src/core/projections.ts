@@ -54,6 +54,8 @@ export type SubsidenceScenario =
  */
 export function gOfT(t: number, td: number, sc: SubsidenceScenario): number {
   // METHODS §2: t_p >= t_d and t_s >= t_d (inputs below t_d are clamped to t_d) so g(t_d) = 0.
+  // t_d must be a finite year: dem.json epoch, or the user parameter when epoch is null.
+  if (!Number.isFinite(td)) throw new Error('gOfT: t_d (DEM epoch) missing; set it as a user parameter');
   switch (sc.kind) {
     case 'trend':
       return t - td;

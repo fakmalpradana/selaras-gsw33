@@ -55,7 +55,7 @@
     {
      "symbol": "Z_g(x, t_d)",
      "desc": "elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta",
-     "default": "`dem.bin` (header `epoch`)",
+     "default": "`dem.bin` (header `epoch`); bila `epoch` null (DEMNAS), t_d = parameter pengguna wajib diisi, status Sintetis",
      "unit": "",
      "source_ref": ""
     },
@@ -165,7 +165,7 @@
     "Tidak ada gelombang dan storm surge dinamis; η adalah parameter.",
     "Ekstrapolasi InSAR sampai 2100 bergantung kebijakan air tanah; ketidakpastian membesar setelah 2050.",
     "Trase GSW indikatif, bukan desain resmi.",
-    "Hasil hanya sebaik DTM; DEMNAS (±8 m vertikal) tidak layak untuk keputusan rob."
+    "Hasil hanya sebaik DTM; DEMNAS (resolusi ~8 m, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) tidak layak untuk keputusan rob. Daratan reklamasi yang lebih baru dari DEMNAS masih bernilai muka laut DEMNAS; sel darat (menurut garis pantai OSM) dengan elevasi dalam pita muka laut DEMNAS dijadikan nodata (tidak dimodelkan) dan luasnya dilaporkan."
    ],
    "refs": []
   }
@@ -202,9 +202,9 @@
    "doi": null
   },
   "lapadat2025": {
-   "citation": "Lapadat, A.M., Hanssen, R. (2025). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData. Preprint: doi:10.31223/X5R45H",
-   "url": "https://doi.org/10.31223/X5R45H",
-   "doi": "10.31223/X5R45H"
+   "citation": "Lapadat, A.M., Hanssen, R. (2025/2026). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData, v3. doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 (DataCite; tahun terbit v3 = 2026). Preprint: doi:10.31223/X5R45H",
+   "url": "https://doi.org/10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9",
+   "doi": "10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9"
   },
   "poulter2008": {
    "citation": "Poulter, B., Halpin, P.N. (2008). Raster modelling of coastal flooding from sea-level rise. IJGIS 22(2):167–182. doi:10.1080/13658810701371858",

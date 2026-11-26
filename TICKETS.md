@@ -23,7 +23,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 ### [ ] T01 DEM → grid (sonnet-data)
 - Input: DTM 1,5 m (fallback DEMNAS, label kualitas). Reproyeksi EPSG:32748, resample 10 m (rata-rata), ikat ke MSL Jakarta dengan offset dari titik ikat (catat nilai & sumber di header; jika belum ada, offset = parameter dengan status "Sintetis").
 - Output: `dem.bin/.json`, `sea.bin/.json` (laut terbuka dari garis pantai OSM + DEM < 0 yang terhubung ke tepi laut AOI).
-- Terrain untuk Cesium: quantized-mesh dari DTM resolusi asli (ctb-tile atau setara) ke `terrain/`.
+- Terrain untuk Cesium: quantized-mesh dari DTM resolusi asli (ctb-tile atau setara) ke `terrain/`. **Ditunda**: ctb-tile tidak terpasang; scene memakai ellipsoid.
 **Terima:** header valid; nodata < 5% darat; statistik elevasi dicetak; `sea.bin` terhubung ke tepi utara.
 
 ### [ ] T02 Pasut (sonnet-data)

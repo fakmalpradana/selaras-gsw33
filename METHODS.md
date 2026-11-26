@@ -26,7 +26,7 @@ $$Z_g(x,t) = Z_g(x,t_d) + v(x)\,g(t)$$
 
 | Simbol | Arti | Default / sumber |
 | --- | --- | --- |
-| Z_g(x, t_d) | elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta | `dem.bin` (header `epoch`) |
+| Z_g(x, t_d) | elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta | `dem.bin` (header `epoch`); bila `epoch` null (DEMNAS), t_d = parameter pengguna wajib diisi, status Sintetis |
 | v(x) | kecepatan vertikal (m/thn, negatif = turun) | `vel.bin`, InSAR 3D 2014–2025 [lapadat2025] |
 | g(t) | fungsi waktu menurut skenario | lihat bawah |
 
@@ -37,6 +37,9 @@ Skenario:
   (t_p, τ = parameter pengguna)
 - Berhenti di t_s: g(t) = min(t, t_s) − t_d
 - Untuk t ≤ t_p, skenario pengendalian sama dengan tren berlanjut. Syarat: t_p ≥ t_d dan t_s ≥ t_d (input di bawah t_d dijepit ke t_d), sehingga g(t_d) = 0 di ketiga skenario.
+
+Grid v(x): IDW (pangkat 2) titik RUM 450 m dalam radius 675 m (1,5 × jarak RUM) = "langsung". Isian tingkat 1: median titik RUM di dalam poligon kelurahan/desa. Isian tingkat 2: IDW radius 1350 m (3 × jarak RUM). Sisanya nodata. σ_v = IDW dari √var_up. Status per sel dicatat di header `vel_status`.
+Sel dengan v nodata dihitung dengan v = 0 (penurunan tidak diketahui, bukan nol terukur) dan ditandai di UI; luasnya dilaporkan terpisah.
 
 Ketidakpastian: $$\sigma_Z(t)^2 = \sigma_{DTM}^2 + g(t)^2\,\sigma_v^2$$
 
@@ -86,7 +89,7 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 2. Tidak ada gelombang dan storm surge dinamis; η adalah parameter.
 3. Ekstrapolasi InSAR sampai 2100 bergantung kebijakan air tanah; ketidakpastian membesar setelah 2050.
 4. Trase GSW indikatif, bukan desain resmi.
-5. Hasil hanya sebaik DTM; DEMNAS (±8 m vertikal) tidak layak untuk keputusan rob.
+5. Hasil hanya sebaik DTM; DEMNAS (resolusi ~8 m, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) tidak layak untuk keputusan rob. Daratan reklamasi yang lebih baru dari DEMNAS masih bernilai muka laut DEMNAS; sel darat (menurut garis pantai OSM) dengan elevasi dalam pita muka laut DEMNAS dijadikan nodata (tidak dimodelkan) dan luasnya dilaporkan.
 
 ## Referensi
 
@@ -96,7 +99,7 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 - [codiga2011] Codiga, D.L. (2011). Unified Tidal Analysis and Prediction Using the UTide Matlab Functions. Tech. Rep. 2011-01, Graduate School of Oceanography, Univ. of Rhode Island. Python: `utide`.
 - [eurotop2018] EurOtop (2018). Manual on wave overtopping of sea defences and related structures, 2nd ed. https://overtopping-manual.com/
 - [flowtub] Flow-Tub model: a modified bathtub flood model with hydraulic connectivity and path-based attenuation. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10772817/  (penulis & DOI: cek)
-- [lapadat2025] Lapadat, A.M., Hanssen, R. (2025). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData. Preprint: doi:10.31223/X5R45H
+- [lapadat2025] Lapadat, A.M., Hanssen, R. (2025/2026). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData, v3. doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 (DataCite; tahun terbit v3 = 2026). Preprint: doi:10.31223/X5R45H
 - [poulter2008] Poulter, B., Halpin, P.N. (2008). Raster modelling of coastal flooding from sea-level rise. IJGIS 22(2):167–182. doi:10.1080/13658810701371858
 - [takagi2016] Takagi, H. et al. (2016). Projection of coastal floods in 2050 Jakarta. Urban Climate 17:135–145. (DOI: cek)
 - [takagi2017] Takagi, H., Fujii, D., Esteban, M., Yi, X. (2017). Effectiveness and limitation of coastal dykes in Jakarta: the need for prioritizing actions against land subsidence. Sustainability 9(4):619. (DOI: cek)

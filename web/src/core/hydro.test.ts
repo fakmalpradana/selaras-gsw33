@@ -151,3 +151,15 @@ describe('benchmark', () => {
     expect(best).toBeLessThan(300);
   });
 });
+
+describe('vel nodata guard (METHODS §2)', () => {
+  it('treats vel NODATA as v = 0, not as -327.68 m/yr', async () => {
+    const { runFlood, NODATA: ND } = await import('./hydro');
+    // 1x3 strip: sea | land 0 cm | land 100 cm with vel nodata; WL 0.5 m, g = 10 yr.
+    // Without the guard the last cell would sink 32768 cm and flood.
+    const grid = { width: 3, height: 1, dem: new Int16Array([-300, 0, 100]), vel: new Int16Array([0, 0, ND]),
+      sea: new Uint8Array([1, 0, 0]) };
+    const r = runFlood(grid as any, [], { t: 2036, wlM: 0.5, g: 10, eightNeighbour: false } as any, 10);
+    expect(r.stats.wetCells).toBe(1);
+  });
+});
