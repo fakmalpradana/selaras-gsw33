@@ -1,0 +1,101 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "tide.schema.json",
+ "type": "object",
+ "required": [
+  "station",
+  "record",
+  "msl_period",
+  "msl_offset_to_ar6_baseline_m",
+  "formzahl",
+  "tide_type",
+  "levels_m",
+  "constituents",
+  "method",
+  "status"
+ ],
+ "properties": {
+  "station": {
+   "type": "string"
+  },
+  "record": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "format": "date"
+   },
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "msl_period": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "msl_offset_to_ar6_baseline_m": {
+   "type": "number"
+  },
+  "formzahl": {
+   "type": "number",
+   "minimum": 0
+  },
+  "tide_type": {
+   "enum": [
+    "diurnal",
+    "mixed_mainly_diurnal",
+    "mixed_mainly_semidiurnal",
+    "semidiurnal"
+   ]
+  },
+  "levels_m": {
+   "type": "object",
+   "required": [
+    "LAT",
+    "MLLW",
+    "MHHW",
+    "MHWS",
+    "HAT"
+   ],
+   "additionalProperties": {
+    "type": "number"
+   }
+  },
+  "constituents": {
+   "type": "object",
+   "required": [
+    "K1",
+    "O1",
+    "M2",
+    "S2"
+   ],
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "amp_m",
+     "phase_deg"
+    ],
+    "properties": {
+     "amp_m": {
+      "type": "number"
+     },
+     "phase_deg": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "method": {
+   "type": "string"
+  },
+  "status": {
+   "enum": [
+    "Nyata",
+    "Indikatif",
+    "Sintetis"
+   ]
+  }
+ }
+}

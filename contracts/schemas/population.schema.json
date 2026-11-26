@@ -1,0 +1,33 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "population.schema.json",
+ "type": "array",
+ "items": {
+  "type": "object",
+  "required": [
+   "kel_id",
+   "name",
+   "pop",
+   "year",
+   "source"
+  ],
+  "properties": {
+   "kel_id": {
+    "type": "integer"
+   },
+   "name": {
+    "type": "string"
+   },
+   "pop": {
+    "type": "integer",
+    "minimum": 0
+   },
+   "year": {
+    "type": "integer"
+   },
+   "source": {
+    "type": "string"
+   }
+  }
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "SELARAS 3.3 AOI",
+    "status": "Indikatif",
+    "note": "bbox dari CLAUDE.md; belum dicek terhadap trase GSW (menunggu digitasi T06) dan garis pantai (T01)",
+    "grid_epsg32748": {
+     "origin_x": 709130,
+     "origin_y": 9328700,
+     "cell_m": 10,
+     "width": 1555,
+     "height": 1113
+    }
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       106.89,
+       -6.17
+      ],
+      [
+       107.03,
+       -6.17
+      ],
+      [
+       107.03,
+       -6.07
+      ],
+      [
+       106.89,
+       -6.07
+      ],
+      [
+       106.89,
+       -6.17
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

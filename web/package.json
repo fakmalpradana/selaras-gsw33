@@ -1,0 +1,24 @@
+{
+  "name": "selaras-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run --passWithNoTests",
+    "smoke": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "ajv": "^8.20.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-cesium": "^1.2.23",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "cesium": "^1.147.0",
+    "chart.js": "^4.6.2",
+    "katex": "^0.19.1"
+  }
+}

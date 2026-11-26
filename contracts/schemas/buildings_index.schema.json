@@ -1,0 +1,43 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "buildings_index.schema.json",
+ "type": "object",
+ "required": [
+  "count",
+  "fields",
+  "source",
+  "status"
+ ],
+ "properties": {
+  "count": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "fields": {
+   "const": [
+    {
+     "name": "cell",
+     "dtype": "uint32"
+    },
+    {
+     "name": "pop_share",
+     "dtype": "float32"
+    },
+    {
+     "name": "kel",
+     "dtype": "uint16"
+    }
+   ]
+  },
+  "source": {
+   "type": "string"
+  },
+  "status": {
+   "enum": [
+    "Nyata",
+    "Indikatif",
+    "Sintetis"
+   ]
+  }
+ }
+}

@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2022", "DOM", "WebWorker"],
+    "strict": true, "resolveJsonModule": true, "skipLibCheck": true, "noEmit": true, "types": ["vite/client"]
+  },
+  "include": ["src"], "exclude": ["src/**/*.test.ts"]
+}

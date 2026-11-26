@@ -1,0 +1,32 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "datasets.schema.json",
+ "type": "array",
+ "items": {
+  "type": "object",
+  "required": [
+   "id",
+   "title",
+   "owner",
+   "status",
+   "crs",
+   "vertical_datum",
+   "epoch",
+   "resolution",
+   "source_url",
+   "licence"
+  ],
+  "properties": {
+   "id": {
+    "type": "string"
+   },
+   "status": {
+    "enum": [
+     "Nyata",
+     "Indikatif",
+     "Sintetis"
+    ]
+   }
+  }
+ }
+}

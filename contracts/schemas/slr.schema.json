@@ -1,0 +1,99 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "slr.schema.json",
+ "type": "object",
+ "required": [
+  "source",
+  "location",
+  "baseline",
+  "excludes_background_vlm",
+  "years",
+  "units",
+  "ssp",
+  "status"
+ ],
+ "properties": {
+  "source": {
+   "type": "string"
+  },
+  "location": {
+   "type": "object",
+   "required": [
+    "lat",
+    "lon",
+    "kind",
+    "id"
+   ],
+   "properties": {
+    "lat": {
+     "type": "number"
+    },
+    "lon": {
+     "type": "number"
+    },
+    "kind": {
+     "enum": [
+      "grid",
+      "tide_gauge"
+     ]
+    },
+    "id": {
+     "type": "string"
+    }
+   }
+  },
+  "baseline": {
+   "const": "1995-2014"
+  },
+  "excludes_background_vlm": {
+   "const": true
+  },
+  "years": {
+   "const": [
+    2020,
+    2030,
+    2040,
+    2050,
+    2060,
+    2070,
+    2080,
+    2090,
+    2100
+   ]
+  },
+  "units": {
+   "const": "m"
+  },
+  "ssp": {
+   "type": "object",
+   "required": [
+    "ssp126",
+    "ssp245",
+    "ssp585"
+   ],
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "p17",
+     "p50",
+     "p83"
+    ],
+    "additionalProperties": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 9,
+     "maxItems": 9
+    }
+   }
+  },
+  "status": {
+   "enum": [
+    "Nyata",
+    "Indikatif",
+    "Sintetis"
+   ]
+  }
+ }
+}

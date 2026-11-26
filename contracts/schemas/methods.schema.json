@@ -1,0 +1,82 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "methods.schema.json",
+ "type": "object",
+ "required": [
+  "sections",
+  "refs"
+ ],
+ "properties": {
+  "sections": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "latex",
+     "params",
+     "assumptions",
+     "limitations",
+     "refs"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "latex": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "params": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "symbol",
+        "desc",
+        "default",
+        "unit",
+        "source_ref"
+       ]
+      }
+     },
+     "assumptions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "limitations": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "refs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "refs": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "citation",
+     "url",
+     "doi"
+    ]
+   }
+  }
+ }
+}

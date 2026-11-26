@@ -1,0 +1,227 @@
+{
+ "sections": [
+  {
+   "id": "wl",
+   "title": "1. Muka air rencana",
+   "latex": [
+    "WL(t) = Z_{tide} + \\Delta SLR_{SSP}(t) + \\eta"
+   ],
+   "params": [
+    {
+     "symbol": "Z_tide",
+     "desc": "muka air pasut acuan: MHHW atau MHWS (sesuai tipe pasut), atau HAT",
+     "default": "`tide.json`, analisis harmonik UTide [codiga2011] dari UHSLC 161 [uhslc]",
+     "unit": "",
+     "source_ref": "codiga2011, uhslc"
+    },
+    {
+     "symbol": "ΔSLR_SSP(t)",
+     "desc": "kenaikan muka laut relatif, persentil 17/50/83, baseline 1995–2014, **tanpa** background VLM",
+     "default": "`slr.json` dari IPCC AR6 regional [ar6]",
+     "unit": "",
+     "source_ref": "ar6"
+    },
+    {
+     "symbol": "η",
+     "desc": "tambahan muka air ekstrem non-pasut",
+     "default": "parameter pengguna, default 0 m",
+     "unit": "",
+     "source_ref": ""
+    }
+   ],
+   "assumptions": [
+    "Tipe pasut dari Formzahl F = (K1 + O1)/(M2 + S2). Diurnal/campuran dominan diurnal → MHHW; semidiurnal → MHWS. HAT/LAT dari prediksi 19 tahun.",
+    "ΔSLR antar dekade diinterpolasi linear.",
+    "MSL dihitung untuk 1995–2014 bila rekaman tersedia; jika tidak, selisih terhadap baseline AR6 dicatat (`msl_offset_to_ar6_baseline_m`).",
+    "Konteks: rob besar Nov 2007 terjadi saat beberapa mekanisme pasang abnormal bertemu [takagi2016]; v1 mengestimasi η dari GEV residu tahunan."
+   ],
+   "limitations": [],
+   "refs": [
+    "codiga2011",
+    "uhslc",
+    "ar6",
+    "takagi2016"
+   ]
+  },
+  {
+   "id": "zg",
+   "title": "2. Elevasi darat yang berubah terhadap waktu",
+   "latex": [
+    "Z_g(x,t) = Z_g(x,t_d) + v(x)\\,g(t)",
+    "g(t) = (t_p - t_d) + \\frac{\\tau}{\\ln 2}\\left(1 - 2^{-(t-t_p)/\\tau}\\right)",
+    "\\sigma_Z(t)^2 = \\sigma_{DTM}^2 + g(t)^2\\,\\sigma_v^2"
+   ],
+   "params": [
+    {
+     "symbol": "Z_g(x, t_d)",
+     "desc": "elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta",
+     "default": "`dem.bin` (header `epoch`)",
+     "unit": "",
+     "source_ref": ""
+    },
+    {
+     "symbol": "v(x)",
+     "desc": "kecepatan vertikal (m/thn, negatif = turun)",
+     "default": "`vel.bin`, InSAR 3D 2014–2025 [lapadat2025]",
+     "unit": "",
+     "source_ref": "lapadat2025"
+    },
+    {
+     "symbol": "g(t)",
+     "desc": "fungsi waktu menurut skenario",
+     "default": "lihat bawah",
+     "unit": "",
+     "source_ref": ""
+    }
+   ],
+   "assumptions": [
+    "Tren berlanjut: g(t) = t − t_d",
+    "Pengendalian air tanah mulai t_p, waktu paruh τ: untuk t > t_p,",
+    "Berhenti di t_s: g(t) = min(t, t_s) − t_d"
+   ],
+   "limitations": [],
+   "refs": [
+    "lapadat2025",
+    "abidin2015",
+    "abidin2011"
+   ]
+  },
+  {
+   "id": "crest",
+   "title": "3. Struktur: tanggul pantai NCICD dan GSW 3.3",
+   "latex": [
+    "C_k(t) = C_{k,0} + v_{s,k}\\,(t - e_k) + \\Delta H_k\\,\\mathbb{1}[t \\ge t_{r,k}],\\quad t \\ge e_k"
+   ],
+   "params": [],
+   "assumptions": [
+    "Ruas k menghalangi air hanya bila t ≥ e_k (selesai). Sebelumnya, sel ruas tidak menghalangi.",
+    "C_k,0: tinggi puncak saat selesai (parameter). v_s,k: laju penurunan struktur; default = v(x) rata-rata sepanjang ruas. ΔH_k, t_r,k: peninggian opsional.",
+    "Freeboard: F_k(t) = C_k(t) − WL(t). Terlimpasi (air tenang) bila F_k(t) < 0.",
+    "Limpasan gelombang mengikuti EurOtop [eurotop2018] — v1.",
+    "Laguna di belakang GSW: WL_lag dijaga pompa (parameter). v1: neraca air laguna.",
+    "Konteks: tanggul 3 m yang cukup untuk kondisi saat ini dapat kehilangan fungsi sekitar 2040 bila penurunan tanah berlanjut [takagi2017]."
+   ],
+   "limitations": [],
+   "refs": [
+    "eurotop2018",
+    "takagi2017"
+   ]
+  },
+  {
+   "id": "flood",
+   "title": "4. Genangan: bathtub terkoneksi",
+   "latex": [
+    "\\text{wet}(x,t) \\iff Z_g(x,t) < WL(t) \\;\\wedge\\; x \\leadsto \\text{laut melalui sel basah tak terhalang}"
+   ],
+   "params": [],
+   "assumptions": [
+    "Flood fill BFS dari `sea.bin`; default 4-tetangga, opsi 8-tetangga. Aturan konektivitas dan resolusi DEM sangat memengaruhi luas genangan [poulter2008].",
+    "Sel struktur k terhalang bila t ≥ e_k dan C_k(t) ≥ WL(t).",
+    "Kedalaman: d(x,t) = WL(t) − Z_g(x,t).",
+    "Model bathtub tidak memperhitungkan gesekan dan durasi aliran, sehingga cenderung melebih-lebihkan genangan, terutama di daerah datar [flowtub]. Hasil = \"genangan potensial\"."
+   ],
+   "limitations": [],
+   "refs": [
+    "poulter2008",
+    "flowtub"
+   ]
+  },
+  {
+   "id": "exposure",
+   "title": "5. Keterpaparan",
+   "latex": [],
+   "params": [],
+   "assumptions": [
+    "Bangunan tergenang bila d di centroid > 0. Kelas: < 0,3 m; 0,3–1 m; > 1 m.",
+    "Penduduk kelurahan/desa dibagi ke bangunan ∝ luas footprint (dasimetrik). Terpapar = Σ porsi bangunan tergenang. Estimasi."
+   ],
+   "limitations": [],
+   "refs": []
+  },
+  {
+   "id": "validation",
+   "title": "6. Validasi dan sensitivitas",
+   "latex": [],
+   "params": [],
+   "assumptions": [
+    "Peta 2026 (HAT) vs lokasi rob/kebocoran tanggul yang dilaporkan (Marunda Pulo, Kalibaru, Muara Baru). v1: Sentinel-1 + BPBD.",
+    "Sensitivitas: 4 vs 8 tetangga; DTM vs DEMNAS; SSP p17/p50/p83; tiga skenario penurunan tanah.",
+    "Uji unit: cekungan tertutup tidak tergenang; celah 1 sel → belakang tergenang."
+   ],
+   "limitations": [],
+   "refs": []
+  },
+  {
+   "id": "limitations",
+   "title": "7. Keterbatasan (wajib tampil di aplikasi)",
+   "latex": [],
+   "params": [],
+   "assumptions": [],
+   "limitations": [
+    "Tidak memodelkan hujan, banjir sungai, drainase, dan pompa (kecuali asumsi laguna).",
+    "Tidak ada gelombang dan storm surge dinamis; η adalah parameter.",
+    "Ekstrapolasi InSAR sampai 2100 bergantung kebijakan air tanah; ketidakpastian membesar setelah 2050.",
+    "Trase GSW indikatif, bukan desain resmi.",
+    "Hasil hanya sebaik DTM; DEMNAS (±8 m vertikal) tidak layak untuk keputusan rob."
+   ],
+   "refs": []
+  }
+ ],
+ "refs": {
+  "abidin2011": {
+   "citation": "Abidin, H.Z., Andreas, H., Gumilar, I., Fukuda, Y., Pohan, Y.E., Deguchi, T. (2011). Land subsidence of Jakarta (Indonesia) and its relation with urban development. Natural Hazards 59(3):1753–1771. doi:10.1007/s11069-011-9866-9",
+   "url": "https://doi.org/10.1007/s11069-011-9866-9",
+   "doi": "10.1007/s11069-011-9866-9"
+  },
+  "abidin2015": {
+   "citation": "Abidin, H.Z., Andreas, H., Gumilar, I., Brinkman, J.J. (2015). Study on the risk and impacts of land subsidence in Jakarta. Proc. IAHS 372:115. https://piahs.copernicus.org/articles/372/115/2015/  (halaman akhir: cek)",
+   "url": "https://piahs.copernicus.org/articles/372/115/2015/",
+   "doi": null
+  },
+  "ar6": {
+   "citation": "IPCC AR6 Sea Level Projections. doi:10.5281/zenodo.5914710 ; NASA Sea Level Projection Tool https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool",
+   "url": "https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool",
+   "doi": "10.5281/zenodo.5914710"
+  },
+  "codiga2011": {
+   "citation": "Codiga, D.L. (2011). Unified Tidal Analysis and Prediction Using the UTide Matlab Functions. Tech. Rep. 2011-01, Graduate School of Oceanography, Univ. of Rhode Island. Python: `utide`.",
+   "url": null,
+   "doi": null
+  },
+  "eurotop2018": {
+   "citation": "EurOtop (2018). Manual on wave overtopping of sea defences and related structures, 2nd ed. https://overtopping-manual.com/",
+   "url": "https://overtopping-manual.com/",
+   "doi": null
+  },
+  "flowtub": {
+   "citation": "Flow-Tub model: a modified bathtub flood model with hydraulic connectivity and path-based attenuation. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10772817/  (penulis & DOI: cek)",
+   "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10772817/",
+   "doi": null
+  },
+  "lapadat2025": {
+   "citation": "Lapadat, A.M., Hanssen, R. (2025). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData. Preprint: doi:10.31223/X5R45H",
+   "url": "https://doi.org/10.31223/X5R45H",
+   "doi": "10.31223/X5R45H"
+  },
+  "poulter2008": {
+   "citation": "Poulter, B., Halpin, P.N. (2008). Raster modelling of coastal flooding from sea-level rise. IJGIS 22(2):167–182. doi:10.1080/13658810701371858",
+   "url": "https://doi.org/10.1080/13658810701371858",
+   "doi": "10.1080/13658810701371858"
+  },
+  "takagi2016": {
+   "citation": "Takagi, H. et al. (2016). Projection of coastal floods in 2050 Jakarta. Urban Climate 17:135–145. (DOI: cek)",
+   "url": null,
+   "doi": null
+  },
+  "takagi2017": {
+   "citation": "Takagi, H., Fujii, D., Esteban, M., Yi, X. (2017). Effectiveness and limitation of coastal dykes in Jakarta: the need for prioritizing actions against land subsidence. Sustainability 9(4):619. (DOI: cek)",
+   "url": null,
+   "doi": null
+  },
+  "uhslc": {
+   "citation": "UHSLC/JASL Research Quality Data Set, stasiun Jakarta (161). https://uhslc.soest.hawaii.edu/datainfo/ (sitasi resmi dataset: lihat halaman tersebut)",
+   "url": "https://uhslc.soest.hawaii.edu/datainfo/",
+   "doi": null
+  }
+ }
+}

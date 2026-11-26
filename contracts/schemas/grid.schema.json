@@ -1,0 +1,92 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "grid.schema.json",
+ "type": "object",
+ "required": [
+  "name",
+  "width",
+  "height",
+  "origin_x",
+  "origin_y",
+  "cell_m",
+  "crs",
+  "dtype",
+  "units",
+  "nodata",
+  "vertical_datum",
+  "epoch",
+  "source",
+  "status"
+ ],
+ "properties": {
+  "name": {
+   "enum": [
+    "dem",
+    "vel",
+    "vel_sigma",
+    "sea"
+   ]
+  },
+  "width": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "height": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "origin_x": {
+   "type": "number"
+  },
+  "origin_y": {
+   "type": "number"
+  },
+  "cell_m": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "crs": {
+   "const": "EPSG:32748"
+  },
+  "dtype": {
+   "enum": [
+    "int16",
+    "uint8"
+   ]
+  },
+  "units": {
+   "enum": [
+    "cm",
+    "mm/yr",
+    "bool"
+   ]
+  },
+  "nodata": {
+   "type": [
+    "integer",
+    "null"
+   ]
+  },
+  "vertical_datum": {
+   "type": "string",
+   "pattern": "^MSL_UHSLC161_"
+  },
+  "epoch": {
+   "type": [
+    "number",
+    "null"
+   ]
+  },
+  "source": {
+   "type": "string",
+   "minLength": 1
+  },
+  "status": {
+   "enum": [
+    "Nyata",
+    "Indikatif",
+    "Sintetis"
+   ]
+  }
+ }
+}
