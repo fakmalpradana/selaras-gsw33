@@ -38,7 +38,7 @@ Skenario:
 - Berhenti di t_s: g(t) = min(t, t_s) − t_d
 - Untuk t ≤ t_p, skenario pengendalian sama dengan tren berlanjut. Syarat: t_p ≥ t_d dan t_s ≥ t_d (input di bawah t_d dijepit ke t_d), sehingga g(t_d) = 0 di ketiga skenario.
 
-Grid v(x): IDW (pangkat 2) titik RUM 450 m dalam radius 675 m (1,5 × jarak RUM) = "langsung". Isian tingkat 1: median titik RUM di dalam poligon kelurahan/desa. Isian tingkat 2: IDW radius 1350 m (3 × jarak RUM). Sisanya nodata. σ_v = IDW dari √var_up. Status per sel dicatat di header `vel_status`.
+Grid v(x): IDW (pangkat 2) titik RUM 450 m dalam radius 675 m (1,5 × jarak RUM) = "langsung". Isian tingkat 1: median titik RUM di dalam poligon kelurahan/desa. Isian tingkat 2: IDW radius 1350 m (3 × jarak RUM). Sisanya nodata. σ_v = IDW dari √var_up (isian tingkat 1: median σ titik di zona). Persentase sel langsung/isian/nodata dicatat di header `vel_status`.
 Sel dengan v nodata dihitung dengan v = 0 (penurunan tidak diketahui, bukan nol terukur) dan ditandai di UI; luasnya dilaporkan terpisah.
 
 Ketidakpastian: $$\sigma_Z(t)^2 = \sigma_{DTM}^2 + g(t)^2\,\sigma_v^2$$

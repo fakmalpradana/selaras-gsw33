@@ -36,7 +36,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - SSP1-2.6, 2-4.5, 5-8.5; p17/p50/p83; 2020–2100 per dekade.
 **Terima:** `slr.json` valid; nilai p50 2100 dibandingkan manual dengan NASA Sea Level Projection Tool di titik yang sama (tulis hasilnya di laporan).
 
-### [ ] T04 Penurunan tanah (sonnet-data)
+### [x] T04 Penurunan tanah (sonnet-data)
 - Dataset Lapadat & Hanssen (4TU): komponen Up + varians → grid 10 m (IDW/kriging sederhana, radius terbatas).
 - Sel tanpa data: zona cadangan dari batas kelurahan dengan median kecepatan titik di zona; tandai di `vel_status` (header) dan laporan.
 **Terima:** `vel.bin`, `vel_sigma.bin` valid; % cakupan langsung vs isian dicetak; tanda negatif = turun.
