@@ -89,7 +89,7 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 2. Tidak ada gelombang dan storm surge dinamis; η adalah parameter.
 3. Ekstrapolasi InSAR sampai 2100 bergantung kebijakan air tanah; ketidakpastian membesar setelah 2050.
 4. Trase GSW indikatif, bukan desain resmi.
-5. Hasil hanya sebaik DTM; DEMNAS (resolusi ~8 m, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) tidak layak untuk keputusan rob. Daratan reklamasi yang lebih baru dari DEMNAS masih bernilai muka laut DEMNAS; sel darat (menurut garis pantai OSM) dengan elevasi dalam pita muka laut DEMNAS dijadikan nodata (tidak dimodelkan) dan luasnya dilaporkan.
+5. Hasil hanya sebaik DTM; DEMNAS (resolusi ~8 m, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) tidak layak untuk keputusan rob. Daratan reklamasi yang lebih baru dari DEMNAS masih bernilai muka laut DEMNAS; sel darat (menurut garis pantai OSM) dengan elevasi ≤ batas atas pita muka laut DEMNAS (median + 3·1,4826·MAD elevasi sel laut) dijadikan nodata (tidak dimodelkan) dan luasnya dilaporkan.
 
 ## Referensi
 

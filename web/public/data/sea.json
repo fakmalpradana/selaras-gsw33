@@ -1,0 +1,16 @@
+{
+ "name": "sea",
+ "width": 1555,
+ "height": 1113,
+ "origin_x": 709130,
+ "origin_y": 9328700,
+ "cell_m": 10,
+ "crs": "EPSG:32748",
+ "dtype": "uint8",
+ "units": "bool",
+ "nodata": null,
+ "vertical_datum": "MSL_UHSLC161_unverified",
+ "epoch": null,
+ "source": "OSM natural=coastline, water side (right of way direction), only components 4-connected to AOI north edge. Inland DEM<0 cells deliberately excluded: sea cells are flood seeds and never count as wet, and DEMNAS fallback has no MSL tie point so DEM<0 is unreliable",
+ "status": "Sintetis"
+}

@@ -1,0 +1,25 @@
+{
+ "name": "dem",
+ "width": 1555,
+ "height": 1113,
+ "origin_x": 709130,
+ "origin_y": 9328700,
+ "cell_m": 10,
+ "crs": "EPSG:32748",
+ "dtype": "int16",
+ "units": "cm",
+ "nodata": -32768,
+ "vertical_datum": "MSL_UHSLC161_unverified",
+ "epoch": null,
+ "source": "DEMNAS fallback (~8 m), not fit for rob decisions (METHODS 7.5); DEMNAS, vertical datum of DEMNAS not verified; average-resampled to 10 m; vertical offset to MSL Jakarta = 0.0 m (parameter) - no tie point to MSL UHSLC 161; epoch unknown (not documented); reclaimed land at DEMNAS sea level set to nodata: 3.56% of land cells (documented per METHODS 7.5)",
+ "status": "Sintetis",
+ "reclaimed_nodata": {
+  "cells": 51619,
+  "km2": 5.162,
+  "band_m": [
+   -3.284,
+   -3.196
+  ],
+  "method": "band from DEMNAS values over sea.bin==1 cells: median=-3.240 m, sigma=1.4826*MAD=0.0148 m, band=median+/-3 sigma; land cells (sea==0) with z <= upper bound set to nodata (reclaimed land still at DEMNAS sea level); = 3.56% of land cells; documented per METHODS 7.5; counted separately from the <5% nodata criterion"
+ }
+}
