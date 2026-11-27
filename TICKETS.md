@@ -106,12 +106,12 @@ Jika T10 belum PASS: hitung 3 skenario GSW di depan (precompute) dan tampilkan s
 
 ## Gelombang 3 (04.15–06.00)
 
-### [ ] T14 Integrasi & deploy (sesi utama + sonnet-coder)
+### [~] T14 Integrasi & deploy (sesi utama + sonnet-coder)
 - Badge status semua layer, legenda, halaman tentang + keterbatasan, preset demo (tombol "Skenario demo 1–3").
 - Build produksi, deploy, uji di Chrome + layar 1366×768 (Zoom share).
 **Terima:** URL publik; `npm run smoke` (Playwright) memotret 2026/2050/2100 dengan dan tanpa GSW tanpa error konsol.
 
-### [ ] T15 Audit ilmiah (opus-reviewer)
+### [x] T15 Audit ilmiah (opus-reviewer)
 - Seluruh repo vs METHODS.md; cek tanda, satuan, epoch, double counting VLM; lengkapi DOI dari Crossref.
 **Terima:** VERDICT PASS tanpa isu blocking.
 

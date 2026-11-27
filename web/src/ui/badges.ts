@@ -13,7 +13,7 @@ export const BADGE_CLASS: Record<BadgeStatus, string> = {
 export const BADGE_HINT: Record<BadgeStatus, string> = {
   Nyata: 'Data terukur / sumber resmi',
   Indikatif: 'Turunan atau perkiraan; gunakan dengan hati-hati',
-  Sintetis: 'Data buatan untuk uji, bukan pengukuran',
+  Sintetis: 'Belum terverifikasi (asumsi, tanpa ikatan datum, atau digambar pengguna); bukan untuk keputusan',
   'Belum ada data': 'Berkas data belum tersedia',
 };
 
@@ -27,26 +27,21 @@ export function createBadge(status: BadgeStatus): HTMLSpanElement {
 
 export interface LayerInfo { id: string; label: string; status: BadgeStatus }
 
-const LAYERS: { id: string; label: string; asset: string }[] = [
-  { id: 'dem', label: 'DEM (Z_g)', asset: 'dem' },
-  { id: 'vel', label: 'Kecepatan vertikal (InSAR)', asset: 'vel' },
-  { id: 'sea', label: 'Laut terbuka', asset: 'sea' },
-  { id: 'tide', label: 'Pasang surut', asset: 'tide' },
-  { id: 'slr', label: 'Kenaikan muka laut (SLR)', asset: 'slr' },
-  { id: 'structures', label: 'Tanggul / GSW', asset: 'structures' },
-];
-
 const VALID = new Set(['Nyata', 'Indikatif', 'Sintetis']);
+const FALLBACK_STRUCTURES: LayerInfo = { id: 'structures', label: 'Tanggul / GSW (trase)', status: 'Belum ada data' };
 
-/** Resolve per-layer status: datasets.json registry first, then asset's own status, else "Belum ada data". */
+/**
+ * Per-layer status, driven by datasets.json. Without a registry every layer is "Belum ada data".
+ * A layer whose asset failed to load (record ok=false) is also "Belum ada data" regardless of the registry.
+ */
 export function resolveLayers(assets: Assets | null): LayerInfo[] {
-  return LAYERS.map((l) => {
-    const rec = assets?.records.find((r) => r.id === l.asset);
-    if (!rec || !rec.ok) return { id: l.id, label: l.label, status: 'Belum ada data' as BadgeStatus };
-    const reg = assets?.datasets?.find((d) => d.id === l.id)?.status;
-    const own = (assets?.grids[l.id]?.header.status ?? (assets as any)?.[l.id]?.status) as string | undefined;
-    const feat = l.id === 'structures' ? assets?.structures?.features?.[0]?.properties?.status : undefined;
-    const s = [reg, own, feat].find((x) => x && VALID.has(x));
-    return { id: l.id, label: l.label, status: (s as BadgeStatus) ?? 'Belum ada data' };
+  const reg = assets?.datasets;
+  if (!reg) return [FALLBACK_STRUCTURES, ...['dem', 'vel', 'sea', 'tide', 'slr'].map((id) => ({ id, label: id, status: 'Belum ada data' as BadgeStatus }))];
+  const out: LayerInfo[] = reg.map((d) => {
+    const rec = assets?.records.find((r) => r.id === d.id);
+    const ok = !rec || rec.ok;
+    return { id: d.id, label: d.title, status: ok && VALID.has(d.status) ? d.status : 'Belum ada data' };
   });
+  if (!reg.some((d) => d.id === 'structures')) out.push(FALLBACK_STRUCTURES);
+  return out;
 }

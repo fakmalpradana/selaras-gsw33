@@ -34,7 +34,7 @@ export interface Assets {
   tide?: unknown;
   slr?: unknown;
   structures?: { type: 'FeatureCollection'; features: any[] };
-  datasets?: Array<{ id: string; title: string; status: Status; [k: string]: unknown }>;
+  datasets?: DatasetEntry[];
   methods?: unknown;
   /** Optional (T11): buildings_index.{json,bin}, buildings_attrs.bin, buildings_kel.json. */
   buildings?: BuildingsAssets;
@@ -42,6 +42,19 @@ export interface Assets {
   population?: Array<{ kel_id: number; name: string; pop: number; year: number; source: string }>;
   /** One record per requested asset; missing ones have ok=false. */
   records: AssetRecord[];
+}
+
+/** One datasets.json entry (contracts §7). `files` (extra field) lists what exists in /data/, so optional assets are never requested blindly. */
+export interface DatasetEntry {
+  id: string; title: string; status: Status;
+  owner: string | null; crs: string | null; vertical_datum: string | null; epoch: string | number | null;
+  resolution: string | null; source_url: string | null; licence: string | null;
+  files?: string[];
+}
+
+/** True when datasets.json lists `file`. Missing/failed registry = nothing optional is listed (no blind requests, no 404). */
+export function isListed(datasets: DatasetEntry[] | undefined, file: string): boolean {
+  return !!datasets?.some((d) => d.files?.includes(file));
 }
 
 export interface BuildingsAssets {
@@ -100,15 +113,17 @@ export async function loadAssets(f: Fetcher = fetch, base = DATA_BASE): Promise<
       out.records.push({ id, ok: false, error: e instanceof Error ? e.message : String(e) });
     }
   };
+  // datasets.json first: it says which optional files exist.
+  await attempt('datasets', async () => {
+    out.datasets = (await getJson(f, `${base}datasets.json`, 'datasets')) as Assets['datasets'];
+  });
   const jobs: Promise<void>[] = [];
   for (const n of GRID_NAMES) jobs.push(attempt(n, async () => { out.grids[n] = await loadGrid(n, f, base); }));
   jobs.push(attempt('tide', async () => { out.tide = await getJson(f, `${base}tide.json`, 'tide'); }));
   jobs.push(attempt('slr', async () => { out.slr = await getJson(f, `${base}slr.json`, 'slr'); }));
   jobs.push(attempt('structures', async () => {
+    if (!isListed(out.datasets, 'structures.geojson')) throw new Error('tidak terdaftar di datasets.json (opsional)');
     out.structures = (await getJson(f, `${base}structures.geojson`, 'structures')) as Assets['structures'];
-  }));
-  jobs.push(attempt('datasets', async () => {
-    out.datasets = (await getJson(f, `${base}datasets.json`, 'datasets')) as Assets['datasets'];
   }));
   jobs.push(attempt('methods', async () => { out.methods = await getJson(f, `${base}methods.json`, 'methods'); }));
   await Promise.all(jobs);
@@ -122,16 +137,17 @@ export async function loadAssets(f: Fetcher = fetch, base = DATA_BASE): Promise<
 export async function loadExposureAssets(assets: Assets, f: Fetcher = fetch, base = DATA_BASE): Promise<void> {
   const rec = (id: string, ok: boolean, error?: string) => assets.records.push({ id, ok, error });
   try {
+    if (!isListed(assets.datasets, 'buildings_index.json')) throw new Error('tidak terdaftar di datasets.json (opsional)');
     const index = (await getJson(f, `${base}buildings_index.json`, 'buildings_index')) as BuildingsAssets['index'];
     const res = await f(`${base}buildings_index.bin`);
     if (!res.ok) throw new Error(`HTTP ${res.status} (.bin)`);
     const indexBuf = await res.arrayBuffer();
     if (indexBuf.byteLength !== index.count * 10) throw new Error(`ukuran buildings_index.bin ${indexBuf.byteLength} != ${index.count} x 10`);
     let attrsBuf: ArrayBuffer | null = null;
-    try {
+    if (isListed(assets.datasets, 'buildings_attrs.bin')) {
       const ra = await f(`${base}buildings_attrs.bin`);
       if (ra.ok) attrsBuf = await ra.arrayBuffer();
-    } catch { /* attrs are optional */ }
+    }
     const kt = await f(`${base}buildings_kel.json`);
     if (!kt.ok) throw new Error(`HTTP ${kt.status} (buildings_kel.json)`);
     const kel = JSON.parse(await kt.text()) as BuildingsAssets['kel'];
@@ -141,6 +157,7 @@ export async function loadExposureAssets(assets: Assets, f: Fetcher = fetch, bas
     rec('buildings', false, e instanceof Error ? e.message : String(e));
   }
   try {
+    if (!isListed(assets.datasets, 'population.json')) throw new Error('tidak terdaftar di datasets.json (opsional)');
     assets.population = (await getJson(f, `${base}population.json`, 'population')) as NonNullable<Assets['population']>;
     rec('population', true);
   } catch (e) {

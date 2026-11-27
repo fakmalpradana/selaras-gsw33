@@ -1,0 +1,145 @@
+[
+ {
+  "id": "dem",
+  "title": "DEM komposit (Z_g): DTM DKI 1,5 m + DEMNAS",
+  "owner": null,
+  "status": "Sintetis",
+  "crs": "EPSG:32748",
+  "vertical_datum": "MSL_UHSLC161_unverified",
+  "epoch": null,
+  "resolution": "10 m (DTM 1,5 m 54.72% sel darat; DEMNAS ~8 m 45.28%, dirata-rata ke 10 m)",
+  "source_url": null,
+  "licence": null,
+  "files": [
+   "dem.json",
+   "dem.bin"
+  ]
+ },
+ {
+  "id": "dem_source",
+  "title": "Sumber per sel DEM (0 tanpa data, 1 DTM, 2 DEMNAS)",
+  "owner": null,
+  "status": "Sintetis",
+  "crs": "EPSG:32748",
+  "vertical_datum": "MSL_UHSLC161_unverified",
+  "epoch": null,
+  "resolution": "10 m",
+  "source_url": null,
+  "licence": null,
+  "files": [
+   "dem_source.json",
+   "dem_source.bin"
+  ]
+ },
+ {
+  "id": "sea",
+  "title": "Laut terbuka (garis pantai OSM)",
+  "owner": "OpenStreetMap contributors",
+  "status": "Sintetis",
+  "crs": "EPSG:32748",
+  "vertical_datum": "MSL_UHSLC161_unverified",
+  "epoch": null,
+  "resolution": "10 m",
+  "source_url": null,
+  "licence": "ODbL",
+  "files": [
+   "sea.json",
+   "sea.bin"
+  ]
+ },
+ {
+  "id": "vel",
+  "title": "Kecepatan vertikal InSAR 2014-2025 (komponen Up)",
+  "owner": "Lapadat & Hanssen (4TU.ResearchData)",
+  "status": "Nyata",
+  "crs": "EPSG:32748",
+  "vertical_datum": "MSL_UHSLC161_na",
+  "epoch": null,
+  "resolution": "10 m (IDW dari titik RUM spasi 450 m)",
+  "source_url": "https://doi.org/10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9",
+  "licence": null,
+  "files": [
+   "vel.json",
+   "vel.bin"
+  ]
+ },
+ {
+  "id": "vel_sigma",
+  "title": "Simpangan baku kecepatan vertikal InSAR",
+  "owner": "Lapadat & Hanssen (4TU.ResearchData)",
+  "status": "Nyata",
+  "crs": "EPSG:32748",
+  "vertical_datum": "MSL_UHSLC161_na",
+  "epoch": null,
+  "resolution": "10 m (IDW dari titik RUM spasi 450 m)",
+  "source_url": "https://doi.org/10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9",
+  "licence": null,
+  "files": [
+   "vel_sigma.json",
+   "vel_sigma.bin"
+  ]
+ },
+ {
+  "id": "tide",
+  "title": "Pasang surut UHSLC 161 Jakarta",
+  "owner": "UHSLC/JASL (Research Quality Data Set)",
+  "status": "Nyata",
+  "crs": null,
+  "vertical_datum": "MSL rekaman stasiun 161 (nilai levels_m relatif terhadap MSL ini)",
+  "epoch": "MSL 1995-2004; rekaman 1984-01-01 s.d. 2004-09-18",
+  "resolution": "jam-jaman (konstituen harmonik utide)",
+  "source_url": "https://uhslc.soest.hawaii.edu/datainfo/",
+  "licence": null,
+  "files": [
+   "tide.json"
+  ]
+ },
+ {
+  "id": "slr",
+  "title": "Proyeksi kenaikan muka laut IPCC AR6 (regional)",
+  "owner": "IPCC AR6 (NASA Sea Level Projection Tool)",
+  "status": "Nyata",
+  "crs": null,
+  "vertical_datum": "anomali terhadap baseline 1995-2014; tanpa VLM latar belakang",
+  "epoch": "baseline 1995-2014",
+  "resolution": "titik grid AR6 id 1009601070 (lat -6.0, lon 107.0), dekadal 2020-2100",
+  "source_url": "https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool",
+  "licence": null,
+  "files": [
+   "slr.json"
+  ]
+ },
+ {
+  "id": "buildings",
+  "title": "Footprint bangunan OSM (keterpaparan)",
+  "owner": "OpenStreetMap contributors",
+  "status": "Indikatif",
+  "crs": "EPSG:32748",
+  "vertical_datum": null,
+  "epoch": "Overpass 2026-11-26 (header buildings_index.json)",
+  "resolution": "186366 footprint; indeks ke sel grid AOI",
+  "source_url": null,
+  "licence": "ODbL",
+  "files": [
+   "buildings_index.json",
+   "buildings_index.bin",
+   "buildings_attrs.bin",
+   "buildings_kel.json"
+  ]
+ },
+ {
+  "id": "methods",
+  "title": "Metode dan keterbatasan (METHODS.md)",
+  "owner": null,
+  "status": "Indikatif",
+  "crs": null,
+  "vertical_datum": null,
+  "epoch": null,
+  "resolution": null,
+  "source_url": null,
+  "licence": null,
+  "files": [
+   "methods.json"
+  ]
+ }
+]

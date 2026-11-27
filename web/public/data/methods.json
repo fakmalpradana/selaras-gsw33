@@ -184,12 +184,12 @@
    "doi": "10.1007/s11069-011-9866-9"
   },
   "abidin2015": {
-   "citation": "Abidin, H.Z., Andreas, H., Gumilar, I., Brinkman, J.J. (2015). Study on the risk and impacts of land subsidence in Jakarta. Proc. IAHS 372:115. https://piahs.copernicus.org/articles/372/115/2015/  (halaman akhir: cek)",
-   "url": "https://piahs.copernicus.org/articles/372/115/2015/",
-   "doi": null
+   "citation": "Abidin, H.Z., Andreas, H., Gumilar, I., Brinkman, J.J. (2015). Study on the risk and impacts of land subsidence in Jakarta. Proc. IAHS 372:115–120. doi:10.5194/piahs-372-115-2015",
+   "url": "https://doi.org/10.5194/piahs-372-115-2015",
+   "doi": "10.5194/piahs-372-115-2015"
   },
   "ar6": {
-   "citation": "IPCC AR6 Sea Level Projections. doi:10.5281/zenodo.5914710 ; NASA Sea Level Projection Tool https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool",
+   "citation": "Garner, G.G., Hermans, T., Kopp, R.E., et al. (2021). IPCC AR6 Sea Level Projections, v20210809. doi:10.5281/zenodo.5914710 ; NASA Sea Level Projection Tool https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool",
    "url": "https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool",
    "doi": "10.5281/zenodo.5914710"
   },
@@ -204,17 +204,17 @@
    "doi": null
   },
   "flowtub": {
-   "citation": "Flow-Tub model: a modified bathtub flood model with hydraulic connectivity and path-based attenuation. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10772817/  (penulis & DOI: cek)",
-   "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10772817/",
-   "doi": null
+   "citation": "Kasmalkar, I., Wagenaar, D., Bill-Weilandt, A., Choong, J., Manimaran, S., Lim, T.N., Rabonza, M., Lallemant, D. (2024). Flow-Tub model: a modified bathtub flood model with hydraulic connectivity and path-based attenuation. MethodsX 12:102524. doi:10.1016/j.mex.2023.102524",
+   "url": "https://doi.org/10.1016/j.mex.2023.102524",
+   "doi": "10.1016/j.mex.2023.102524"
   },
   "lapadat2025": {
-   "citation": "Lapadat, A.M., Hanssen, R. (2025/2026). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData, v3. doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 (DataCite; tahun terbit v3 = 2026). Preprint: doi:10.31223/X5R45H",
+   "citation": "Lapadat, A.M., Hanssen, R. (2025/2026). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData, v3. doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 (DataCite; tahun terbit v3 = 2026). Preprint terkait (karya berbeda: Lapadat, Andreas, Brouwer, van Diepen, Pradipta, Hanssen, \"Land subsidence in Jakarta in Three Dimensions (2014-2025) ...\"): doi:10.31223/X5R45H",
    "url": "https://doi.org/10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9",
    "doi": "10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9"
   },
   "pugh1987": {
-   "citation": "Pugh, D.T. (1987). Tides, Surges and Mean Sea-Level. John Wiley & Sons, Chichester. (buku; DOI: cek)",
+   "citation": "Pugh, D.T. (1987). Tides, Surges and Mean Sea-Level. John Wiley & Sons, Chichester. (buku, tanpa DOI)",
    "url": null,
    "doi": null
   },
@@ -224,14 +224,14 @@
    "doi": "10.1080/13658810701371858"
   },
   "takagi2016": {
-   "citation": "Takagi, H. et al. (2016). Projection of coastal floods in 2050 Jakarta. Urban Climate 17:135–145. (DOI: cek)",
-   "url": null,
-   "doi": null
+   "citation": "Takagi, H. et al. (2016). Projection of coastal floods in 2050 Jakarta. Urban Climate 17:135–145. doi:10.1016/j.uclim.2016.05.003",
+   "url": "https://doi.org/10.1016/j.uclim.2016.05.003",
+   "doi": "10.1016/j.uclim.2016.05.003"
   },
   "takagi2017": {
-   "citation": "Takagi, H., Fujii, D., Esteban, M., Yi, X. (2017). Effectiveness and limitation of coastal dykes in Jakarta: the need for prioritizing actions against land subsidence. Sustainability 9(4):619. (DOI: cek)",
-   "url": null,
-   "doi": null
+   "citation": "Takagi, H., Fujii, D., Esteban, M., Yi, X. (2017). Effectiveness and limitation of coastal dykes in Jakarta: the need for prioritizing actions against land subsidence. Sustainability 9(4):619. doi:10.3390/su9040619",
+   "url": "https://doi.org/10.3390/su9040619",
+   "doi": "10.3390/su9040619"
   },
   "uhslc": {
    "citation": "UHSLC/JASL Research Quality Data Set, stasiun Jakarta (161). https://uhslc.soest.hawaii.edu/datainfo/ (sitasi resmi dataset: lihat halaman tersebut)",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
-import { loadAssets, loadGrid, typedArrayFor } from './loader';
+import { isListed, loadAssets, loadExposureAssets, loadGrid, typedArrayFor } from './loader';
 
 const hdr = { name: 'dem', width: 2, height: 2, origin_x: 0, origin_y: 0, cell_m: 10, crs: 'EPSG:32748',
   dtype: 'int16', units: 'cm', nodata: -32768, vertical_datum: 'MSL_UHSLC161_1995-2014', epoch: 2019.5,
@@ -34,5 +34,18 @@ describe('loader', () => {
     const a = await loadAssets(f);
     expect(a.records.find((r) => r.id === 'methods')?.ok).toBe(true);
     expect(a.records.find((r) => r.id === 'tide')?.ok).toBe(false);
+  });
+  it('requests optional assets only when datasets.json lists them (no blind 404s)', async () => {
+    const reg = [{ id: 'dem', title: 'x', status: 'Sintetis', owner: null, crs: null, vertical_datum: null, epoch: null,
+      resolution: null, source_url: null, licence: null, files: ['dem.json', 'dem.bin'] }];
+    const urls: string[] = [];
+    const f = async (u: string) => { urls.push(u); return u.endsWith('datasets.json') ? resp(JSON.stringify(reg)) : resp('', false); };
+    const a = await loadAssets(f);
+    await loadExposureAssets(a, f);
+    expect(urls.some((u) => /structures|population|buildings/.test(u))).toBe(false);
+    expect(a.records.find((r) => r.id === 'structures')?.ok).toBe(false);
+    expect(a.records.find((r) => r.id === 'population')?.ok).toBe(false);
+    expect(isListed(reg as never, 'dem.bin')).toBe(true);
+    expect(isListed(undefined, 'dem.bin')).toBe(false);
   });
 });

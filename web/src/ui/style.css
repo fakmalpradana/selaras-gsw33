@@ -2,9 +2,11 @@
 --nyata:#2e9e5b;--indikatif:#d89b1d;--sintetis:#8a63d2;--none:#5b6b7b}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/1.35 system-ui,sans-serif}
-.shell{height:100%;display:grid;grid-template-columns:260px 1fr 260px;grid-template-rows:36px 1fr 52px;
-grid-template-areas:"top top top" "left center right" "bot bot bot"}
+.shell{height:100%;display:grid;grid-template-columns:250px minmax(0,1fr) 300px;grid-template-rows:36px 24px minmax(0,1fr) 48px;
+grid-template-areas:"top top top" "ban ban ban" "left center right" "bot bot bot"}
 .topbar{grid-area:top;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.banner{grid-area:ban;display:flex;align-items:center;justify-content:center;background:var(--sintetis);color:#fff;font-weight:700;font-size:13px;letter-spacing:.2px}
+.topnav{display:flex;gap:10px}.topnav a{color:var(--accent);text-decoration:none;font-size:12px}.topnav a:hover{text-decoration:underline}
 .topbar .sub{color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .panel{overflow-y:auto;padding:8px 10px;background:var(--panel)}
 .panel.left{grid-area:left;border-right:1px solid var(--line)}
@@ -56,3 +58,19 @@ display:flex;align-items:center;justify-content:center;font-weight:700;box-shado
 .profhead .profdatum{width:auto}
 .profbox{position:relative;flex:1;min-height:0}
 .profdrawer>.mt-btn{align-self:flex-start;width:auto}
+
+/* 1366x768: Metode buttons overlay the label row instead of wrapping to their own line */
+.field{position:relative}
+.field>.mt-btn{position:absolute;top:0;right:0;margin:0;padding:0 6px;line-height:15px}
+.field>.field-label{padding-right:56px}
+.ind{grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:6px}
+.ind dt{min-width:0}.ind dd{text-align:right;white-space:normal}
+.ind .mt-btn{margin-left:4px;padding:0 6px;font-size:10px}
+.panel .mt-btn{font-size:10px}
+.presets{flex-direction:column;gap:3px}.presets .btn.small{width:100%;padding:3px 6px}
+.ab-banner{background:var(--sintetis);color:#fff;font-weight:700;padding:8px 12px;border-radius:4px;margin-bottom:12px;text-align:center}
+.legendbox h4{margin:8px 0 3px;font-size:11px;color:var(--muted)}
+.badge-key{display:flex;flex-direction:column;gap:2px;font-size:11px}
+ul.layers li span:first-child{min-width:0;font-size:12px}
+.chartbox{height:170px}
+.legend>.mt-btn{align-self:flex-start;width:auto}

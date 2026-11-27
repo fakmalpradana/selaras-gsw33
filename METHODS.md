@@ -100,14 +100,14 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 ## Referensi
 
 - [abidin2011] Abidin, H.Z., Andreas, H., Gumilar, I., Fukuda, Y., Pohan, Y.E., Deguchi, T. (2011). Land subsidence of Jakarta (Indonesia) and its relation with urban development. Natural Hazards 59(3):1753–1771. doi:10.1007/s11069-011-9866-9
-- [abidin2015] Abidin, H.Z., Andreas, H., Gumilar, I., Brinkman, J.J. (2015). Study on the risk and impacts of land subsidence in Jakarta. Proc. IAHS 372:115. https://piahs.copernicus.org/articles/372/115/2015/  (halaman akhir: cek)
-- [ar6] IPCC AR6 Sea Level Projections. doi:10.5281/zenodo.5914710 ; NASA Sea Level Projection Tool https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool
+- [abidin2015] Abidin, H.Z., Andreas, H., Gumilar, I., Brinkman, J.J. (2015). Study on the risk and impacts of land subsidence in Jakarta. Proc. IAHS 372:115–120. doi:10.5194/piahs-372-115-2015
+- [ar6] Garner, G.G., Hermans, T., Kopp, R.E., et al. (2021). IPCC AR6 Sea Level Projections, v20210809. doi:10.5281/zenodo.5914710 ; NASA Sea Level Projection Tool https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool
 - [codiga2011] Codiga, D.L. (2011). Unified Tidal Analysis and Prediction Using the UTide Matlab Functions. Tech. Rep. 2011-01, Graduate School of Oceanography, Univ. of Rhode Island. Python: `utide`.
 - [eurotop2018] EurOtop (2018). Manual on wave overtopping of sea defences and related structures, 2nd ed. https://overtopping-manual.com/
-- [flowtub] Flow-Tub model: a modified bathtub flood model with hydraulic connectivity and path-based attenuation. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10772817/  (penulis & DOI: cek)
-- [lapadat2025] Lapadat, A.M., Hanssen, R. (2025/2026). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData, v3. doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 (DataCite; tahun terbit v3 = 2026). Preprint: doi:10.31223/X5R45H
-- [pugh1987] Pugh, D.T. (1987). Tides, Surges and Mean Sea-Level. John Wiley & Sons, Chichester. (buku; DOI: cek)
+- [flowtub] Kasmalkar, I., Wagenaar, D., Bill-Weilandt, A., Choong, J., Manimaran, S., Lim, T.N., Rabonza, M., Lallemant, D. (2024). Flow-Tub model: a modified bathtub flood model with hydraulic connectivity and path-based attenuation. MethodsX 12:102524. doi:10.1016/j.mex.2023.102524
+- [lapadat2025] Lapadat, A.M., Hanssen, R. (2025/2026). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData, v3. doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 (DataCite; tahun terbit v3 = 2026). Preprint terkait (karya berbeda: Lapadat, Andreas, Brouwer, van Diepen, Pradipta, Hanssen, "Land subsidence in Jakarta in Three Dimensions (2014-2025) ..."): doi:10.31223/X5R45H
+- [pugh1987] Pugh, D.T. (1987). Tides, Surges and Mean Sea-Level. John Wiley & Sons, Chichester. (buku, tanpa DOI)
 - [poulter2008] Poulter, B., Halpin, P.N. (2008). Raster modelling of coastal flooding from sea-level rise. IJGIS 22(2):167–182. doi:10.1080/13658810701371858
-- [takagi2016] Takagi, H. et al. (2016). Projection of coastal floods in 2050 Jakarta. Urban Climate 17:135–145. (DOI: cek)
-- [takagi2017] Takagi, H., Fujii, D., Esteban, M., Yi, X. (2017). Effectiveness and limitation of coastal dykes in Jakarta: the need for prioritizing actions against land subsidence. Sustainability 9(4):619. (DOI: cek)
+- [takagi2016] Takagi, H. et al. (2016). Projection of coastal floods in 2050 Jakarta. Urban Climate 17:135–145. doi:10.1016/j.uclim.2016.05.003
+- [takagi2017] Takagi, H., Fujii, D., Esteban, M., Yi, X. (2017). Effectiveness and limitation of coastal dykes in Jakarta: the need for prioritizing actions against land subsidence. Sustainability 9(4):619. doi:10.3390/su9040619
 - [uhslc] UHSLC/JASL Research Quality Data Set, stasiun Jakarta (161). https://uhslc.soest.hawaii.edu/datainfo/ (sitasi resmi dataset: lihat halaman tersebut)

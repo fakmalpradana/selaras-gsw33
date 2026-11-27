@@ -9,6 +9,7 @@ import { initRob } from './modules/rob';
 import { initGsw } from './modules/gsw';
 import { initExposure } from './modules/exposure';
 import { initProfile } from './modules/profile';
+import { initAbout } from './ui/about';
 import { initMethods, initMethodsRoutes, attachMethodsButtons, type MethodsData } from './modules/methods';
 
 Ion.defaultAccessToken = ''; // no Ion; OSM base until T01 terrain lands
@@ -24,6 +25,7 @@ viewer.camera.setView({ destination: Rectangle.fromDegrees(AOI.west, AOI.south, 
 loadAssets().then(async (assets) => {
   await loadExposureAssets(assets);
   layout.setAssets(assets);
+  initAbout(assets.datasets);
   if (assets.structures) seedStructures(assets.structures.features);
   initGsw(viewer, layout.gsw, assets); // before initRob: rob reads the segment registry
   const dem = assets.grids.dem;
