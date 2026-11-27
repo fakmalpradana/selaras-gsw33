@@ -1,0 +1,16 @@
+{
+ "name": "dem_source",
+ "width": 1555,
+ "height": 1113,
+ "origin_x": 709130,
+ "origin_y": 9328700,
+ "cell_m": 10,
+ "crs": "EPSG:32748",
+ "dtype": "uint8",
+ "units": "code",
+ "nodata": null,
+ "vertical_datum": "MSL_UHSLC161_unverified",
+ "epoch": null,
+ "source": "Per-cell provenance of dem.bin: 1 = DTM 1.5 m averaged to 10 m, 2 = DEMNAS fill, 0 = none (no data, or DEMNAS reclaimed-land nodata per METHODS 7.5)",
+ "status": "Sintetis"
+}

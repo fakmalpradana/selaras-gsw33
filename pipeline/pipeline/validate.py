@@ -11,7 +11,7 @@ DATA = ROOT / "web" / "public" / "data"
 
 # file name -> schema name
 FILES = {
-    "dem.json": "grid", "vel.json": "grid", "vel_sigma.json": "grid", "sea.json": "grid",
+    "dem.json": "grid", "dem_source.json": "grid", "vel.json": "grid", "vel_sigma.json": "grid", "sea.json": "grid",
     "tide.json": "tide", "slr.json": "slr", "structures.geojson": "structures",
     "datasets.json": "datasets", "population.json": "population",
     "buildings_index.json": "buildings_index", "methods.json": "methods",

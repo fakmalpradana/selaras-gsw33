@@ -17,6 +17,10 @@ $$WL(t) = Z_{tide} + \Delta SLR_{SSP}(t) + \eta$$
 - Tipe pasut dari Formzahl F = (K1 + O1)/(M2 + S2). Diurnal/campuran dominan diurnal → MHHW; semidiurnal → MHWS. HAT/LAT dari prediksi 19 tahun.
 - ΔSLR antar dekade diinterpolasi linear; di luar 2020–2100 nilai dijepit ke dekade terdekat (tidak diekstrapolasi).
 - MSL dihitung untuk 1995–2014 bila rekaman tersedia; jika tidak, selisih terhadap baseline AR6 dicatat (`msl_offset_to_ar6_baseline_m`).
+- Kelas Formzahl [pugh1987]: F < 0,25 semidiurnal; 0,25–1,5 campuran dominan semidiurnal; 1,5–3,0 campuran dominan diurnal; > 3,0 diurnal.
+- Definisi level (relatif MSL, dari prediksi 19 tahun 2000–2018): HAT/LAT = maks/min prediksi; MHHW/MLLW = rerata tertinggi/terendah harian; MHWS = A(M2) + A(S2) [pugh1987].
+- Rekaman UHSLC 161 berakhir 2004, sehingga MSL hanya dari jam valid 1995–2004 (separuh baseline). Offset terhadap baseline AR6 tidak dapat diturunkan dari rekaman ini; `msl_offset_to_ar6_baseline_m` = 0 berarti **tidak diketahui** (asumsi nol), bukan hasil hitungan.
+- Analisis harmonik tanpa tren (1984–2004); kenaikan muka laut relatif di stasiun (termasuk penurunan tanah stasiun) tidak dimodelkan, sehingga rerata harmonik tidak terikat epoch dan SA/SSA dapat menyerap sebagian tren.
 - Konteks: rob besar Nov 2007 terjadi saat beberapa mekanisme pasang abnormal bertemu [takagi2016]; v1 mengestimasi η dari GEV residu tahunan.
 
 <!-- id: zg -->
@@ -26,7 +30,7 @@ $$Z_g(x,t) = Z_g(x,t_d) + v(x)\,g(t)$$
 
 | Simbol | Arti | Default / sumber |
 | --- | --- | --- |
-| Z_g(x, t_d) | elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta | `dem.bin` (header `epoch`); bila `epoch` null (DEMNAS), t_d = parameter pengguna wajib diisi, status Sintetis |
+| Z_g(x, t_d) | elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta | `dem.bin` (header `epoch`); bila `epoch` null (DEMNAS/DTM tanpa epoch), t_d = parameter pengguna, default t_d = t0 = 2026 (asumsi: DEM mewakili kondisi 2026; penurunan sebelum 2026 tidak dihitung), status Sintetis |
 | v(x) | kecepatan vertikal (m/thn, negatif = turun) | `vel.bin`, InSAR 3D 2014–2025 [lapadat2025] |
 | g(t) | fungsi waktu menurut skenario | lihat bawah |
 
@@ -89,7 +93,7 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 2. Tidak ada gelombang dan storm surge dinamis; η adalah parameter.
 3. Ekstrapolasi InSAR sampai 2100 bergantung kebijakan air tanah; ketidakpastian membesar setelah 2050.
 4. Trase GSW indikatif, bukan desain resmi.
-5. Hasil hanya sebaik DTM; DEMNAS (resolusi ~8 m, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) tidak layak untuk keputusan rob. Daratan reklamasi yang lebih baru dari DEMNAS masih bernilai muka laut DEMNAS; sel darat (menurut garis pantai OSM) dengan elevasi ≤ batas atas pita muka laut DEMNAS (median + 3·1,4826·MAD elevasi sel laut) dijadikan nodata (tidak dimodelkan) dan luasnya dilaporkan.
+5. Hasil hanya sebaik DTM. `dem.bin` memakai DTM 1,5 m DKI (bare-earth, hydro-enforced + jalan; datum ortometrik, geoid belum dikonfirmasi, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) yang dirata-rata ke 10 m; di luar cakupan DTM (Bekasi/Tarumajaya) dipakai DEMNAS (resolusi ~8 m, model permukaan, tanpa ikatan MSL). Sumber per sel di `dem_source.bin`. Selisih median DTM−DEMNAS di seluruh sel tumpang-tindih (−0,74 m, di `dem.json`) mencerminkan model permukaan vs bare-earth (bangunan, vegetasi), bukan pergeseran datum; di pita 200 m sepanjang sambungan (darat, non-reklamasi) median elevasi DEMNAS 1,40 m vs DTM 1,25 m, sehingga tidak ada koreksi yang diterapkan. Status keseluruhan Sintetis; tidak layak untuk keputusan rob. Daratan reklamasi yang lebih baru dari DEMNAS masih bernilai muka laut DEMNAS; sel darat bersumber DEMNAS (menurut garis pantai OSM) dengan elevasi ≤ batas atas pita muka laut DEMNAS (median + 3·1,4826·MAD elevasi sel laut DEMNAS) dijadikan nodata dan luasnya dilaporkan. Sel bersumber DTM tidak terkena aturan ini.
 
 ## Referensi
 
@@ -100,6 +104,7 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 - [eurotop2018] EurOtop (2018). Manual on wave overtopping of sea defences and related structures, 2nd ed. https://overtopping-manual.com/
 - [flowtub] Flow-Tub model: a modified bathtub flood model with hydraulic connectivity and path-based attenuation. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10772817/  (penulis & DOI: cek)
 - [lapadat2025] Lapadat, A.M., Hanssen, R. (2025/2026). 3D displacement velocity estimates associated with groundwater exploitation in Jakarta using satellite radar interferometry (2014–2025). 4TU.ResearchData, v3. doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 (DataCite; tahun terbit v3 = 2026). Preprint: doi:10.31223/X5R45H
+- [pugh1987] Pugh, D.T. (1987). Tides, Surges and Mean Sea-Level. John Wiley & Sons, Chichester. (buku; DOI: cek)
 - [poulter2008] Poulter, B., Halpin, P.N. (2008). Raster modelling of coastal flooding from sea-level rise. IJGIS 22(2):167–182. doi:10.1080/13658810701371858
 - [takagi2016] Takagi, H. et al. (2016). Projection of coastal floods in 2050 Jakarta. Urban Climate 17:135–145. (DOI: cek)
 - [takagi2017] Takagi, H., Fujii, D., Esteban, M., Yi, X. (2017). Effectiveness and limitation of coastal dykes in Jakarta: the need for prioritizing actions against land subsidence. Sustainability 9(4):619. (DOI: cek)

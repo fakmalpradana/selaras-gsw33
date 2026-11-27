@@ -11,6 +11,6 @@
  "nodata": null,
  "vertical_datum": "MSL_UHSLC161_unverified",
  "epoch": null,
- "source": "OSM natural=coastline, water side (right of way direction), only components 4-connected to AOI north edge. Inland DEM<0 cells deliberately excluded: sea cells are flood seeds and never count as wet, and DEMNAS fallback has no MSL tie point so DEM<0 is unreliable",
+ "source": "OSM natural=coastline, water side (right of way direction), only components 4-connected to AOI north edge. Inland DEM<0 cells deliberately excluded: sea cells are flood seeds and never count as wet, and DEM has no MSL tie point so DEM<0 is unreliable",
  "status": "Sintetis"
 }

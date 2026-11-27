@@ -11,15 +11,37 @@
  "nodata": -32768,
  "vertical_datum": "MSL_UHSLC161_unverified",
  "epoch": null,
- "source": "DEMNAS fallback (~8 m), not fit for rob decisions (METHODS 7.5); DEMNAS, vertical datum of DEMNAS not verified; average-resampled to 10 m; vertical offset to MSL Jakarta = 0.0 m (parameter) - no tie point to MSL UHSLC 161; epoch unknown (not documented); reclaimed land at DEMNAS sea level set to nodata: 3.56% of land cells (documented per METHODS 7.5)",
+ "source": "Composite: DTM 1.5 m DKI (DTM_DKI_HYDRO_JALAN_1.5m, hydro-enforced + roads, bare-earth, vertical orthometric per catalog, geoid not confirmed, no MSL tie, epoch unknown) average-resampled to 10 m where it has data (54.72% of land cells); DEMNAS fallback (~8 m, vertical datum not verified, average-resampled to 10 m) elsewhere (45.28% of land cells, not fit for rob decisions, METHODS 7.5); per-cell source in dem_source.bin. Vertical offset to MSL Jakarta = 0.0 m (parameter, applied to both sources) - no tie point to MSL UHSLC 161; epoch unknown (not documented); DEMNAS-sourced reclaimed land at DEMNAS sea level set to nodata: 1.05% of land cells (documented per METHODS 7.5; not applied to DTM cells)",
  "status": "Sintetis",
  "reclaimed_nodata": {
-  "cells": 51619,
-  "km2": 5.162,
+  "cells": 15254,
+  "km2": 1.525,
   "band_m": [
    -3.284,
    -3.196
   ],
-  "method": "band from DEMNAS values over sea.bin==1 cells: median=-3.240 m, sigma=1.4826*MAD=0.0148 m, band=median+/-3 sigma; land cells (sea==0) with z <= upper bound set to nodata (reclaimed land still at DEMNAS sea level); = 3.56% of land cells; documented per METHODS 7.5; counted separately from the <5% nodata criterion"
+  "method": "band from DEMNAS-only values over sea.bin==1 cells: median=-3.240 m, sigma=1.4826*MAD=0.0148 m, band=median+/-3 sigma; DEMNAS-sourced land cells (sea==0) with z <= upper bound set to nodata (reclaimed land still at DEMNAS sea level); DTM-sourced cells (bare-earth) are never nodata'd by this rule; = 1.05% of land cells; documented per METHODS 7.5; counted separately from the <5% nodata criterion"
+ },
+ "coverage": {
+  "land_cells": 1451255,
+  "dtm_pct": 54.72,
+  "demnas_pct": 45.28,
+  "none_pct": 0.0,
+  "demnas_reclaimed_nodata_pct": 1.05,
+  "note": "percentages of land cells (sea.bin==0) before the reclaimed-land nodata rule; DEMNAS-sourced cells later set to nodata are given code 0 in dem_source.bin"
+ },
+ "dtm_minus_demnas_overlap": {
+  "cells": 794142,
+  "median_m": -0.74,
+  "p05_m": -7.23,
+  "p95_m": 3.31,
+  "applied_as_correction": false
+ },
+ "dtm_over_sea": {
+  "cells": 106036,
+  "of_sea_cells": 279460,
+  "min_m": -0.36,
+  "median_m": 0.0,
+  "max_m": 3.13
  }
 }

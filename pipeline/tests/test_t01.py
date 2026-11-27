@@ -22,6 +22,11 @@ def test_headers_valid_and_sizes():
     assert d["status"] == "Sintetis" and d["epoch"] is None
     assert d["vertical_datum"] == "MSL_UHSLC161_unverified"
     assert "no tie point" in d["source"] and "not fit for rob decisions" in d["source"]
+    assert "DTM 1.5 m" in d["source"] and "DEMNAS" in d["source"]
+    s = _hdr("dem_source")
+    assert validate.errors(s, "grid") == []
+    assert s["units"] == "code" and s["dtype"] == "uint8" and s["nodata"] is None
+    assert (DATA / "dem_source.bin").stat().st_size == s["width"] * s["height"]
 
 
 def test_dem_nodata_land_excluding_reclaimed_under_5pct():
@@ -59,3 +64,35 @@ def test_offset_applied():
     z = np.array([[1.234, np.nan]], dtype=np.float32)
     assert t01_dem.to_cm(z, 0.0).tolist() == [[123, -32768]]
     assert t01_dem.to_cm(z, 0.5).tolist() == [[173, -32768]]
+
+
+def _arrays():
+    h = _hdr("dem")
+    shp = (h["height"], h["width"])
+    dem = np.fromfile(DATA / "dem.bin", "<i2").reshape(shp)
+    src = np.fromfile(DATA / "dem_source.bin", "u1").reshape(shp)
+    sea = np.fromfile(DATA / "sea.bin", "u1").reshape(shp)
+    return h, dem, src, sea
+
+
+def test_source_codes_consistent_and_reclaimed_only_demnas():
+    h, dem, src, sea = _arrays()
+    assert set(np.unique(src)) <= {0, 1, 2}
+    assert (dem[src == 0] == h["nodata"]).all()  # code 0 <=> nodata
+    assert (dem[src != 0] != h["nodata"]).all()
+    land = sea == 0
+    cov = h["coverage"]
+    assert abs(cov["dtm_pct"] + cov["demnas_pct"] + cov["none_pct"] - 100) < 0.05
+    # every land nodata cell is a DEMNAS reclaimed cell; DTM cells are never nodata
+    assert not ((src == 1) & (dem == h["nodata"])).any()
+    assert (land & (src == 0)).sum() == h["reclaimed_nodata"]["cells"]
+    assert h["dtm_minus_demnas_overlap"]["applied_as_correction"] is False
+    assert h["dtm_minus_demnas_overlap"]["median_m"] is not None
+
+
+def test_merge_sources_dtm_priority():
+    nd = t01_dem.NODATA
+    dtm = np.array([[100, nd, nd]], dtype=np.int16)
+    dn = np.array([[50, 60, nd]], dtype=np.int16)
+    dem, src = t01_dem.merge_sources(dtm, dn)
+    assert dem.tolist() == [[100, 60, nd]] and src.tolist() == [[1, 2, 0]]

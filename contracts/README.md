@@ -89,3 +89,5 @@ LineString per ruas. Properties:
 ## 8. `methods.json`
 Dibangkitkan dari `METHODS.md` oleh `pipeline/pipeline/methods_export.py`.
 `{"sections": [{"id": "wl", "title": "...", "latex": ["..."], "params": [{"symbol": "...", "desc": "...", "default": "...", "unit": "...", "source_ref": "..."}], "assumptions": [], "limitations": [], "refs": ["takagi2017"]}], "refs": {"takagi2017": {"citation": "...", "url": "...", "doi": null}}}`
+
+- `dem_source` (uint8, units `code`): 0 = tanpa data, 1 = DTM 1,5 m, 2 = DEMNAS. Perubahan sesi utama (T01b).
