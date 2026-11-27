@@ -3,7 +3,7 @@
 export type Ssp = 'ssp126' | 'ssp245' | 'ssp585';
 export type Percentile = 'p17' | 'p50' | 'p83';
 export type SubsidenceScenario = 'trend' | 'control' | 'stop';
-export type TideLevel = 'MHHW' | 'MHWS' | 'HAT';
+export type TideLevel = 'LAT' | 'MLLW' | 'MHWS' | 'MHHW' | 'HAT';
 export type Connectivity = 4 | 8;
 
 export const YEAR_MIN = 2026;
@@ -30,6 +30,8 @@ export interface AppState {
   t_s: number;
   tide: TideLevel;
   eta: number; // m, user-supplied extra water level, default 0
+  /** t_d (METHODS §2): DEM epoch used only when dem.json epoch is null. Default t0 = 2026, Sintetis. */
+  td: number;
   structures: Record<string, StructureState>;
   connectivity: Connectivity;
   compare: boolean;
@@ -43,8 +45,9 @@ export const DEFAULT_STATE: AppState = {
   t_p: 2030,
   tau: 10,
   t_s: 2050,
-  tide: 'HAT',
+  tide: 'MHHW', // overwritten at load from tide.json tide_type (METHODS §1)
   eta: 0,
+  td: YEAR_MIN,
   structures: {},
   connectivity: 4,
   compare: false,

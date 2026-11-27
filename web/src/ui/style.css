@@ -32,3 +32,6 @@ ul.layers li{display:flex;justify-content:space-between;align-items:center;gap:6
 ul.missing li{padding:2px 0}.warn{color:var(--indikatif)}.ok{color:var(--nyata)}.muted{color:var(--muted);margin:0}
 .ind{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}.ind dt{color:var(--muted)}.ind dd{margin:0}
 .struct{border:1px solid var(--line);border-radius:3px;padding:4px 6px;margin-bottom:6px}
+
+.small{font-size:11px;margin:6px 0}.chartbox{position:relative;height:200px}
+.legend{display:flex;flex-direction:column;gap:3px}.legend .sw{display:inline-block;width:14px;height:10px;margin-right:6px;border-radius:2px}

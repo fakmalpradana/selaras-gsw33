@@ -72,7 +72,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 
 ## Gelombang 2 — paralel (00.00–03.30)
 
-### [ ] T09 Modul Rob (sonnet-coder)
+### [x] T09 Modul Rob (sonnet-coder)
 - Hasil worker → canvas RGBA (palet kedalaman) → imagery layer Cesium; update per tahun.
 - Indikator: luas tergenang (ha), elevasi darat rata-rata belakang tanggul, grafik luas vs tahun (Chart.js) untuk skenario aktif + pita p17–p83.
 **Terima:** peta 2026 (HAT) dibandingkan dengan lokasi rob yang dilaporkan (Marunda Pulo, Kalibaru); screenshot di laporan.

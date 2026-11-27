@@ -4,7 +4,23 @@ import { store, setYear, setStructure, YEAR_MIN, YEAR_MAX, type AppState, type S
 import type { Assets } from '../core/loader';
 import { createBadge, resolveLayers } from './badges';
 
-export interface Layout { cesiumHost: HTMLElement; setAssets(a: Assets): void }
+export interface RobIndicatorValues {
+  wlM: number | null;
+  wetAreaHa: number | null;
+  meanZgM: number | null;
+  wetVelNodataCells: number | null;
+  wetVelNodataHa: number | null;
+  busy: boolean;
+}
+export interface RobPanel {
+  setIndicators(v: RobIndicatorValues): void;
+  chartCanvas: HTMLCanvasElement;
+  chartNote: HTMLElement;
+  legend: HTMLElement;
+}
+export interface Layout { cesiumHost: HTMLElement; setAssets(a: Assets): void; rob: RobPanel }
+
+const nf = (v: number, d = 1) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -13,12 +29,15 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-function field(label: string, input: HTMLElement, note?: string): HTMLElement {
+function field(label: string, input: HTMLElement, note?: string, methods?: string): HTMLElement {
   const w = el('label', 'field');
+  if (methods) w.dataset.methods = methods;
   w.append(el('span', 'field-label', label), input);
   if (note) w.append(el('span', 'field-note', note));
   return w;
 }
+
+function withM(m: string, e: HTMLElement): HTMLElement { e.dataset.methods = m; return e; }
 
 function select<T extends string>(opts: [T, string][], value: T, on: (v: T) => void): HTMLSelectElement {
   const s = el('select');
@@ -57,24 +76,32 @@ export function buildLayout(root: HTMLElement): Layout {
   // ---- left: controls ----
   const s0 = store.get();
   left.append(el('h2', undefined, 'Kontrol'));
-  left.append(field('Skenario SSP', select<Ssp>([['ssp126', 'SSP1-2.6'], ['ssp245', 'SSP2-4.5'], ['ssp585', 'SSP5-8.5']],
-    s0.ssp, (v) => store.set({ ssp: v }))));
-  left.append(field('Persentil SLR', select<Percentile>([['p17', 'P17'], ['p50', 'P50'], ['p83', 'P83']],
-    s0.percentile, (v) => store.set({ percentile: v }))));
-  left.append(field('Level pasut', select<TideLevel>([['MHHW', 'MHHW'], ['MHWS', 'MHWS'], ['HAT', 'HAT']],
-    s0.tide, (v) => store.set({ tide: v }))));
-  left.append(field('η tambahan (m)', num(s0.eta, (v) => store.set({ eta: v }), 0.05), 'Parameter pengguna; default 0'));
-  left.append(field('Konektivitas', select<'4' | '8'>([['4', '4 tetangga'], ['8', '8 tetangga']], String(s0.connectivity) as '4' | '8',
-    (v) => store.set({ connectivity: v === '4' ? 4 : 8 }))));
+  left.append(withM('wl', field('Skenario SSP', select<Ssp>([['ssp126', 'SSP1-2.6'], ['ssp245', 'SSP2-4.5'], ['ssp585', 'SSP5-8.5']],
+    s0.ssp, (v) => store.set({ ssp: v })))));
+  left.append(withM('wl', field('Persentil SLR', select<Percentile>([['p17', 'P17'], ['p50', 'P50'], ['p83', 'P83']],
+    s0.percentile, (v) => store.set({ percentile: v })))));
+  const tideSelect = select<TideLevel>([['LAT', 'LAT'], ['MLLW', 'MLLW'], ['MHWS', 'MHWS'], ['MHHW', 'MHHW'], ['HAT', 'HAT']],
+    s0.tide, (v) => store.set({ tide: v }));
+  tideSelect.dataset.ctl = 'tide';
+  left.append(withM('wl', field('Level pasut', tideSelect)));
+  left.append(withM('wl', field('η tambahan (m)', num(s0.eta, (v) => store.set({ eta: v }), 0.05), 'Parameter pengguna; default 0')));
+  const tdInput = num(s0.td, (v) => store.set({ td: v }), 1);
+  const tdField = field('t_d — epoch DEM (tahun)', tdInput,
+    'Parameter pengguna; dem.json tanpa epoch, default t_d = t0 = 2026 (METHODS §2). Dipakai bila epoch kosong.');
+  tdField.querySelector('.field-label')!.append(' ', createBadge('Sintetis'));
+  tdField.dataset.methods = 'zg';
+  left.append(tdField);
+  left.append(withM('flood', field('Konektivitas', select<'4' | '8'>([['4', '4 tetangga'], ['8', '8 tetangga']], String(s0.connectivity) as '4' | '8',
+    (v) => store.set({ connectivity: v === '4' ? 4 : 8 })))));
 
   left.append(el('h3', undefined, 'Penurunan tanah'));
-  left.append(field('Skenario g(t)', select<SubsidenceScenario>(
+  left.append(withM('zg', field('Skenario g(t)', select<SubsidenceScenario>(
     [['trend', 'Tren (laju tetap)'], ['control', 'Pengendalian (peluruhan)'], ['stop', 'Berhenti']],
-    s0.subsidence, (v) => store.set({ subsidence: v }))));
+    s0.subsidence, (v) => store.set({ subsidence: v })))));
   const pnote = 'Parameter pengguna — nilai awal hanya placeholder, bukan fakta ilmiah';
-  left.append(field('t_p (tahun)', num(s0.t_p, (v) => store.set({ t_p: v })), pnote));
-  left.append(field('τ (tahun)', num(s0.tau, (v) => store.set({ tau: v }), 1, 0), pnote));
-  left.append(field('t_s (tahun)', num(s0.t_s, (v) => store.set({ t_s: v })), pnote));
+  left.append(withM('zg', field('t_p (tahun)', num(s0.t_p, (v) => store.set({ t_p: v })), pnote)));
+  left.append(withM('zg', field('τ (tahun)', num(s0.tau, (v) => store.set({ tau: v }), 1, 0), pnote)));
+  left.append(withM('zg', field('t_s (tahun)', num(s0.t_s, (v) => store.set({ t_s: v })), pnote)));
 
   const cmp = el('input'); cmp.type = 'checkbox'; cmp.checked = s0.compare;
   cmp.addEventListener('change', () => store.set({ compare: cmp.checked }));
@@ -110,6 +137,51 @@ export function buildLayout(root: HTMLElement): Layout {
   right.append(el('h2', undefined, 'Indikator'));
   const ind = el('dl', 'ind');
   right.append(ind);
+  const robDd: Record<string, HTMLElement> = {};
+  const addRow = (key: string, label: string, methods: string | null): HTMLElement => {
+    const dt = el('dt', undefined, label); const dd = el('dd', undefined, '—');
+    if (methods) { dt.dataset.methods = methods; }
+    ind.append(dt, dd); robDd[key] = dd; return dd;
+  };
+  addRow('year', 'Tahun', null);
+  addRow('scen', 'SSP / persentil', 'wl');
+  addRow('tide', 'Level pasut', 'wl');
+  addRow('wl', 'WL(t)', 'wl');
+  addRow('area', 'Luas tergenang', 'flood');
+  addRow('zg', 'Z_g rata-rata sel darat', 'zg');
+  addRow('velnd', 'Basah, v nodata', 'zg');
+  const zgNote = el('p', 'muted small', 'Z_g rata-rata = rerata Z_g(t) semua sel darat (bukan laut, bukan nodata) di AOI; bukan hanya belakang tanggul. Sel v nodata dihitung v = 0 (penurunan tidak diketahui).');
+  zgNote.dataset.methods = 'zg';
+  right.append(zgNote);
+  const valNote = el('p', 'muted small', 'Hasil = genangan potensial (bathtub terkoneksi), belum divalidasi terhadap lokasi rob yang dilaporkan.');
+  valNote.dataset.methods = 'validation';
+  right.append(valNote);
+  const limNote = el('p', 'muted small', 'Tanpa hujan, banjir sungai, drainase, pompa, gelombang. DEM Sintetis (DTM tanpa ikatan MSL + DEMNAS di luar DKI): tidak layak untuk keputusan rob.');
+  limNote.dataset.methods = 'limitations';
+  right.append(limNote);
+  const chartWrap = el('div', 'chartwrap');
+  chartWrap.dataset.methods = 'flood';
+  const chartTitle = el('h3', undefined, 'Luas tergenang vs tahun (ha)');
+  const chartCanvas = el('canvas');
+  const chartNote = el('p', 'muted small', '');
+  const chartBox = el('div', 'chartbox');
+  chartBox.append(chartCanvas);
+  chartWrap.append(chartTitle, chartBox, chartNote);
+  right.append(chartWrap);
+  const legend = el('div', 'legend');
+  legend.dataset.methods = 'flood';
+  right.append(el('h3', undefined, 'Kedalaman genangan'), legend);
+
+  const rob: RobPanel = {
+    chartCanvas, chartNote, legend,
+    setIndicators(v) {
+      robDd.wl.textContent = v.wlM === null ? '—' : `${nf(v.wlM, 2)} m MSL`;
+      robDd.area.textContent = v.wetAreaHa === null ? '—' : `${nf(v.wetAreaHa)} ha${v.busy ? ' …' : ''}`;
+      robDd.zg.textContent = v.meanZgM === null ? '—' : `${nf(v.meanZgM, 2)} m`;
+      robDd.velnd.textContent = v.wetVelNodataCells === null ? '—'
+        : `${v.wetVelNodataCells.toLocaleString('id-ID')} sel (${nf(v.wetVelNodataHa ?? 0)} ha)`;
+    },
+  };
   right.append(el('h3', undefined, 'Status layer'));
   const layerList = el('ul', 'layers');
   right.append(layerList);
@@ -118,12 +190,11 @@ export function buildLayout(root: HTMLElement): Layout {
   right.append(missing);
 
   function renderIndicators(s: AppState): void {
-    ind.replaceChildren();
-    const rows: [string, string][] = [
-      ['Tahun', String(s.year)], ['SSP / persentil', `${s.ssp} / ${s.percentile}`], ['Level pasut', s.tide],
-      ['Luas tergenang', 'Belum dihitung (mesin genangan: T08)'],
-    ];
-    for (const [k, v] of rows) { ind.append(el('dt', undefined, k), el('dd', undefined, v)); }
+    robDd.year.textContent = String(s.year);
+    robDd.scen.textContent = `${s.ssp} / ${s.percentile}`;
+    robDd.tide.textContent = s.tide;
+    const tideSel = left.querySelector<HTMLSelectElement>('select[data-ctl="tide"]');
+    if (tideSel && tideSel.value !== s.tide) tideSel.value = s.tide;
   }
 
   function setAssets(a: Assets): void {
@@ -180,5 +251,5 @@ export function buildLayout(root: HTMLElement): Layout {
   store.subscribe((s) => refresh(s));
   refresh(store.get());
 
-  return { cesiumHost, setAssets };
+  return { cesiumHost, setAssets, rob };
 }

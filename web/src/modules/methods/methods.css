@@ -18,3 +18,5 @@
 .mt-drawer a { color: #7fb5ff; word-break: break-all; }
 .mt-refs { padding-left: 18px; font-size: 12px; }
 .mt-nodoi { color: #e0b050; }
+
+label > .mt-btn, .field > .mt-btn { align-self: flex-start; width: auto; }
