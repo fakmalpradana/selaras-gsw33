@@ -1,0 +1,245 @@
+{
+  "station": "UHSLC 161 Jakarta",
+  "record": [
+    "1984-01-01",
+    "2004-09-18"
+  ],
+  "msl_period": [
+    "1995",
+    "2004"
+  ],
+  "msl_offset_to_ar6_baseline_m": 0.0,
+  "formzahl": 3.749,
+  "tide_type": "diurnal",
+  "levels_m": {
+    "LAT": -0.611,
+    "HAT": 0.703,
+    "MHHW": 0.324,
+    "MLLW": -0.314,
+    "MHWS": 0.104
+  },
+  "constituents": {
+    "K1": {
+      "amp_m": 0.2563,
+      "phase_deg": 34.51
+    },
+    "O1": {
+      "amp_m": 0.1353,
+      "phase_deg": 22.5
+    },
+    "P1": {
+      "amp_m": 0.0757,
+      "phase_deg": 32.31
+    },
+    "SA": {
+      "amp_m": 0.0555,
+      "phase_deg": 190.37
+    },
+    "M2": {
+      "amp_m": 0.0547,
+      "phase_deg": 141.3
+    },
+    "S2": {
+      "amp_m": 0.0497,
+      "phase_deg": 75.74
+    },
+    "SSA": {
+      "amp_m": 0.0463,
+      "phase_deg": 135.95
+    },
+    "Q1": {
+      "amp_m": 0.035,
+      "phase_deg": 11.15
+    },
+    "S1": {
+      "amp_m": 0.0304,
+      "phase_deg": 102.61
+    },
+    "N2": {
+      "amp_m": 0.0199,
+      "phase_deg": 111.64
+    },
+    "K2": {
+      "amp_m": 0.0189,
+      "phase_deg": 53.27
+    },
+    "J1": {
+      "amp_m": 0.0156,
+      "phase_deg": 83.25
+    },
+    "H1": {
+      "amp_m": 0.0148,
+      "phase_deg": 217.86
+    },
+    "OO1": {
+      "amp_m": 0.0142,
+      "phase_deg": 85.66
+    },
+    "H2": {
+      "amp_m": 0.0138,
+      "phase_deg": 62.07
+    },
+    "PHI1": {
+      "amp_m": 0.0106,
+      "phase_deg": 49.58
+    },
+    "MM": {
+      "amp_m": 0.0098,
+      "phase_deg": 42.15
+    },
+    "MU2": {
+      "amp_m": 0.0097,
+      "phase_deg": 0.56
+    },
+    "MF": {
+      "amp_m": 0.0092,
+      "phase_deg": 34.63
+    },
+    "PSI1": {
+      "amp_m": 0.0088,
+      "phase_deg": 41.95
+    },
+    "NO1": {
+      "amp_m": 0.0071,
+      "phase_deg": 32.36
+    },
+    "T2": {
+      "amp_m": 0.0061,
+      "phase_deg": 132.22
+    },
+    "2Q1": {
+      "amp_m": 0.006,
+      "phase_deg": 350.93
+    },
+    "M4": {
+      "amp_m": 0.0059,
+      "phase_deg": 109.35
+    },
+    "RHO1": {
+      "amp_m": 0.0058,
+      "phase_deg": 11.49
+    },
+    "PI1": {
+      "amp_m": 0.0055,
+      "phase_deg": 62.49
+    },
+    "SK3": {
+      "amp_m": 0.0049,
+      "phase_deg": 9.88
+    },
+    "SIG1": {
+      "amp_m": 0.0048,
+      "phase_deg": 326.2
+    },
+    "MS4": {
+      "amp_m": 0.0048,
+      "phase_deg": 157.87
+    },
+    "R2": {
+      "amp_m": 0.0047,
+      "phase_deg": 0.71
+    },
+    "CHI1": {
+      "amp_m": 0.0044,
+      "phase_deg": 38.04
+    },
+    "SO3": {
+      "amp_m": 0.0042,
+      "phase_deg": 312.73
+    },
+    "TAU1": {
+      "amp_m": 0.0042,
+      "phase_deg": 17.23
+    },
+    "LDA2": {
+      "amp_m": 0.0041,
+      "phase_deg": 253.35
+    },
+    "2N2": {
+      "amp_m": 0.0039,
+      "phase_deg": 88.46
+    },
+    "MSM": {
+      "amp_m": 0.0038,
+      "phase_deg": 19.47
+    },
+    "MSF": {
+      "amp_m": 0.0036,
+      "phase_deg": 116.85
+    },
+    "NU2": {
+      "amp_m": 0.0036,
+      "phase_deg": 143.25
+    },
+    "L2": {
+      "amp_m": 0.0035,
+      "phase_deg": 252.07
+    },
+    "THE1": {
+      "amp_m": 0.0034,
+      "phase_deg": 81.87
+    },
+    "2MS6": {
+      "amp_m": 0.0032,
+      "phase_deg": 173.19
+    },
+    "MK3": {
+      "amp_m": 0.0032,
+      "phase_deg": 56.82
+    },
+    "MSN2": {
+      "amp_m": 0.0029,
+      "phase_deg": 159.44
+    },
+    "MK4": {
+      "amp_m": 0.0026,
+      "phase_deg": 210.8
+    },
+    "MKS2": {
+      "amp_m": 0.0025,
+      "phase_deg": 233.95
+    },
+    "MN4": {
+      "amp_m": 0.0025,
+      "phase_deg": 81.86
+    },
+    "UPS1": {
+      "amp_m": 0.0025,
+      "phase_deg": 144.45
+    },
+    "ETA2": {
+      "amp_m": 0.0025,
+      "phase_deg": 135.77
+    },
+    "EPS2": {
+      "amp_m": 0.0023,
+      "phase_deg": 314.06
+    },
+    "BET1": {
+      "amp_m": 0.0022,
+      "phase_deg": 355.82
+    },
+    "MO3": {
+      "amp_m": 0.002,
+      "phase_deg": 36.56
+    },
+    "M6": {
+      "amp_m": 0.0019,
+      "phase_deg": 79.27
+    },
+    "SO1": {
+      "amp_m": 0.0012,
+      "phase_deg": 222.37
+    },
+    "M3": {
+      "amp_m": 0.0012,
+      "phase_deg": 232.23
+    },
+    "ALP1": {
+      "amp_m": 0.001,
+      "phase_deg": 296.0
+    }
+  },
+  "method": "utide.solve (OLS, automatic constituents, nodal corrections, trend off) on all valid UHSLC RQ hourly values of station 161, lat -6.1167; raw record in station-zero datum (station zero); all levels_m are relative to MSL below. MSL = mean of observed hours within 1995-2014 that exist in the record (1995-2004, 53272 h); record ends 2004 so the 20-yr baseline is only partly covered. msl_offset_to_ar6_baseline_m = 0.0 means UNKNOWN (not derivable from this record; no value assumed). levels_m relative to that MSL from a 19-yr prediction (2000-2018): HAT/LAT = max/min of prediction; MHHW/MLLW = mean of daily highest/lowest predicted hourly value; MHWS = M2 + S2 amplitudes above MSL (Pugh 1987 definition). Formzahl F = (K1+O1)/(M2+S2); classes: F<0.25 semidiurnal, <1.5 mixed mainly semidiurnal, <3.0 mixed mainly diurnal, else diurnal [pugh1987].",
+  "status": "Nyata"
+}

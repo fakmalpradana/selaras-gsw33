@@ -26,7 +26,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - Terrain untuk Cesium: quantized-mesh dari DTM resolusi asli (ctb-tile atau setara) ke `terrain/`. **Ditunda**: ctb-tile tidak terpasang; scene memakai ellipsoid.
 **Terima:** header valid; nodata < 5% darat; statistik elevasi dicetak; `sea.bin` terhubung ke tepi utara.
 
-### [ ] T02 Pasut (sonnet-data)
+### [x] T02 Pasut (sonnet-data)
 - UHSLC Research Quality stasiun 161 per jam. `utide.solve` (lat stasiun), konstituen otomatis.
 - Formzahl → `tide_type`; MSL periode 1995–2014 jika tersedia (catat offset bila tidak); MHHW, MHWS, LAT, HAT (HAT/LAT dari prediksi 19 tahun).
 **Terima:** `tide.json` valid; rentang rekaman & jumlah jam valid dicetak; K1, O1, M2, S2 ada.
