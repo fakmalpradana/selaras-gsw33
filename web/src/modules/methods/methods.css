@@ -1,0 +1,20 @@
+.mt-btn { margin-left: 6px; padding: 1px 8px; font-size: 11px; border: 1px solid #5b7fa6; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.mt-btn:hover { background: rgba(91,127,166,.25); }
+.mt-overlay { position: fixed; inset: 0; z-index: 10000; }
+.mt-overlay[hidden] { display: none; }
+.mt-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+.mt-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; background: #101a26; color: #e6edf5; padding: 16px 20px; box-shadow: -4px 0 16px rgba(0,0,0,.5); font-size: 14px; line-height: 1.5; }
+.mt-full .mt-drawer { width: min(960px, 100%); left: 0; margin: 0 auto; }
+.mt-drawer header { text-align: right; position: sticky; top: 0; }
+.mt-close { background: #1c2b3d; color: inherit; border: 1px solid #5b7fa6; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.mt-section { margin-bottom: 32px; }
+.mt-section h2 { font-size: 18px; margin: 8px 0; }
+.mt-section h3 { font-size: 14px; margin: 16px 0 4px; color: #9fb8d4; }
+.mt-eq { overflow-x: auto; }
+.mt-params { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mt-params th, .mt-params td { border: 1px solid #2c3e54; padding: 4px 6px; vertical-align: top; text-align: left; }
+.mt-src { color: #9fb8d4; font-size: 11px; }
+.mt-drawer code { background: #1c2b3d; padding: 0 3px; border-radius: 3px; }
+.mt-drawer a { color: #7fb5ff; word-break: break-all; }
+.mt-refs { padding-left: 18px; font-size: 12px; }
+.mt-nodoi { color: #e0b050; }

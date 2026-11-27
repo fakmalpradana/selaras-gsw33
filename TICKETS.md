@@ -89,7 +89,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - Hitung bangunan per kelas + penduduk terpapar dari `buildings_index.bin` dan grid kedalaman (di worker).
 **Terima:** jumlah bangunan tergenang dari style dan dari worker sama (selisih 0) untuk 3 tahun uji.
 
-### [ ] T12 Panel Metode (sonnet-coder)
+### [x] T12 Panel Metode (sonnet-coder)
 - Tombol "Metode" di setiap indikator & kontrol → drawer: persamaan (KaTeX), tabel parameter + sumber, asumsi, keterbatasan, referensi (tautan DOI).
 - Halaman `/metode` (seluruh METHODS.md) + halaman `/keterbatasan`.
 **Terima:** tidak ada indikator tanpa tautan Metode; isi identik dengan `methods.json`.
