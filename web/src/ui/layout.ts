@@ -29,7 +29,30 @@ export interface GswPanel {
   hint: HTMLElement;
   indBox: HTMLElement;
 }
-export interface Layout { cesiumHost: HTMLElement; setAssets(a: Assets): void; rob: RobPanel; gsw: GswPanel }
+export interface ExposureCounts { lt03: number; m03to1: number; gt1: number; total: number }
+/** DOM hooks for the exposure module (T11). */
+export interface ExposurePanel {
+  toggle: HTMLInputElement;
+  /** null = unknown / not computed. */
+  setCounts(c: ExposureCounts | null, busy: boolean): void;
+  /** Compare mode: counts are for the run WITH GSW. */
+  setCompare(on: boolean): void;
+  setPopulation(text: string): void;
+  setNote(text: string): void;
+  setDebug(text: string): void;
+}
+/** DOM hooks for the cross-section profile (T13). */
+export interface ProfilePanel {
+  btn: HTMLButtonElement;
+  hint: HTMLElement;
+  drawer: HTMLElement;
+  canvas: HTMLCanvasElement;
+  datumSelect: HTMLSelectElement;
+  datumNote: HTMLElement;
+  info: HTMLElement;
+  closeBtn: HTMLButtonElement;
+}
+export interface Layout { cesiumHost: HTMLElement; setAssets(a: Assets): void; rob: RobPanel; gsw: GswPanel; exposure: ExposurePanel; profile: ProfilePanel }
 
 const nf = (v: number, d = 1) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -81,7 +104,22 @@ export function buildLayout(root: HTMLElement): Layout {
   const cesiumHost = el('div', 'cesium-host');
   const debug = el('pre', 'debug');
   debug.hidden = true;
-  center.append(cesiumHost, debug);
+  const drawer = el('section', 'profdrawer');
+  drawer.hidden = true;
+  drawer.dataset.methods = 'zg';
+  const dHead = el('div', 'profhead');
+  dHead.append(el('strong', undefined, 'Profil melintang Z_g(x,t)'));
+  const datumSelect = select<'asli' | 'selaras'>([['asli', 'Datum asli'], ['selaras', 'Datum diselaraskan']], 'asli', () => undefined);
+  datumSelect.className = 'profdatum';
+  const profClose = el('button', 'btn small', 'Tutup');
+  dHead.append(datumSelect, profClose);
+  const dBox = el('div', 'profbox');
+  const profCanvas = el('canvas');
+  dBox.append(profCanvas);
+  const datumNote = el('p', 'muted small', '');
+  const profInfo = el('p', 'muted small', '');
+  drawer.append(dHead, dBox, datumNote, profInfo);
+  center.append(cesiumHost, drawer, debug);
   dbgBtn.addEventListener('click', () => { debug.hidden = !debug.hidden; });
 
   // ---- left: controls ----
@@ -128,6 +166,12 @@ export function buildLayout(root: HTMLElement): Layout {
   const structBox = el('div', 'structs');
   structBox.append(el('p', 'muted', 'Belum ada data struktur.'));
   left.append(btnRow, gswHint, structBox);
+
+  left.append(el('h3', undefined, 'Profil melintang'));
+  const profBtn = el('button', 'btn', 'Profil');
+  const profHint = el('p', 'muted small', 'Klik "Profil", lalu klik 2 titik di globe (laut ke darat).');
+  const profRow = withM('zg', el('div', 'btnrow')); profRow.append(profBtn);
+  left.append(profRow, profHint);
 
   // ---- right: indicators ----
   right.append(el('h2', undefined, 'Indikator'));
@@ -190,6 +234,36 @@ export function buildLayout(root: HTMLElement): Layout {
       robDd.velnd.textContent = v.wetVelNodataCells === null ? '—'
         : `${v.wetVelNodataCells.toLocaleString('id-ID')} sel (${nf(v.wetVelNodataHa ?? 0)} ha)`;
     },
+  };
+  // ---- exposure (T11) ----
+  const expWrap = el('div', 'expwrap');
+  expWrap.dataset.methods = 'exposure';
+  const expTitle = el('h3', undefined, 'Keterpaparan bangunan ');
+  const expCmp = el('span', undefined, '');
+  expTitle.append(expCmp, createBadge('Indikatif'));
+  const expToggle = el('input'); expToggle.type = 'checkbox';
+  const expToggleLbl = el('label', 'check'); expToggleLbl.append(expToggle, el('span', undefined, 'Tampilkan bangunan terdampak'));
+  const expDl = el('dl', 'ind');
+  const expDd: Record<string, HTMLElement> = {};
+  for (const [k, l] of [['lt03', 'Bangunan < 0,3 m'], ['m03to1', 'Bangunan 0,3 – 1 m'], ['gt1', 'Bangunan > 1 m'], ['total', 'Total tergenang']] as const) {
+    const dd = el('dd', undefined, '—'); expDl.append(el('dt', undefined, l), dd); expDd[k] = dd;
+  }
+  const popP = el('p', 'muted small', 'Data penduduk belum tersedia');
+  const expNote = el('p', 'muted small', 'Footprint OSM (Indikatif, kelengkapan bervariasi). Bangunan sisi Bekasi (kel 0) ikut dihitung, tetapi tanpa data penduduk. Bangunan tergenang bila d di centroid > 0 (METHODS §5).');
+  const expDebug = el('p', 'muted small mono', '');
+  expWrap.append(expTitle, expToggleLbl, expDl, popP, expNote, expDebug);
+  right.append(expWrap);
+  const exposure: ExposurePanel = {
+    toggle: expToggle,
+    setCounts(c, busy) {
+      for (const k of ['lt03', 'm03to1', 'gt1', 'total'] as const) {
+        expDd[k].textContent = c === null ? '—' : `${c[k].toLocaleString('id-ID')} bangunan${busy ? ' …' : ''}`;
+      }
+    },
+    setCompare(on) { expCmp.textContent = on ? '(dengan GSW) ' : ''; },
+    setPopulation(t) { popP.textContent = t; },
+    setNote(t) { expNote.textContent = t; },
+    setDebug(t) { expDebug.textContent = t; },
   };
   right.append(el('h3', undefined, 'Status layer'));
   const layerList = el('ul', 'layers');
@@ -258,5 +332,9 @@ export function buildLayout(root: HTMLElement): Layout {
   store.subscribe((s) => refresh(s));
   refresh(store.get());
 
-  return { cesiumHost, setAssets, rob, gsw: { structBox, drawBtn, exportBtn, hint: gswHint, indBox: gswInd } };
+  return {
+    cesiumHost, setAssets, rob, exposure,
+    gsw: { structBox, drawBtn, exportBtn, hint: gswHint, indBox: gswInd },
+    profile: { btn: profBtn, hint: profHint, drawer, canvas: profCanvas, datumSelect, datumNote, info: profInfo, closeBtn: profClose },
+  };
 }

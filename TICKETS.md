@@ -84,7 +84,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - Mode bandingkan dengan `splitDirection` (kiri tanpa GSW, kanan dengan GSW) — worker dijalankan dua kali.
 **Terima:** selama trase belum tertutup, daerah belakang tetap tergenang; setelah tertutup dan F > 0, tidak tergenang.
 
-### [ ] T11 Bangunan & keterpaparan (sonnet-coder)
+### [x] T11 Bangunan & keterpaparan (sonnet-coder)
 - `Cesium3DTileStyle` dengan ekspresi kedalaman dari WL(t) dan `z0_cm`, `v_mm` (sesuai skenario g(t)); kelas warna METHODS.md §5.
 - Hitung bangunan per kelas + penduduk terpapar dari `buildings_index.bin` dan grid kedalaman (di worker).
 **Terima:** jumlah bangunan tergenang dari style dan dari worker sama (selisih 0) untuk 3 tahun uji.
@@ -94,7 +94,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - Halaman `/metode` (seluruh METHODS.md) + halaman `/keterbatasan`.
 **Terima:** tidak ada indikator tanpa tautan Metode; isi identik dengan `methods.json`.
 
-### [ ] T13 Profil melintang + Datum ringkas (sonnet-coder)
+### [x] T13 Profil melintang + Datum ringkas (sonnet-coder)
 - Klik 2 titik → profil: dasar laut (BATNAS jika ada), tanggul, darat Z_g(t), WL(t).
 - Toggle "datum asli vs diselaraskan" untuk menunjukkan efek offset datum (pakai offset di header; jika sintetis, beri label).
 **Terima:** profil ter-update saat timeline bergerak.

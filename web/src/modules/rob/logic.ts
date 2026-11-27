@@ -47,8 +47,10 @@ export const DEPTH_CLASSES: { maxCm: number; rgba: [number, number, number, numb
 /** Depth (cm) -> RGBA; 0 (dry) is fully transparent. */
 export function depthColor(cm: number): [number, number, number, number] {
   if (cm <= 0) return [0, 0, 0, 0];
-  for (const c of DEPTH_CLASSES) if (cm < c.maxCm) return c.rgba;
-  return DEPTH_CLASSES[DEPTH_CLASSES.length - 1].rgba;
+  // METHODS §5: <0,3 ; 0,3–1 (1 m inclusive) ; >1.
+  if (cm < 30) return DEPTH_CLASSES[0].rgba;
+  if (cm <= 100) return DEPTH_CLASSES[1].rgba;
+  return DEPTH_CLASSES[2].rgba;
 }
 
 /** Fill an RGBA buffer (width*height*4) from a depth grid. Row 0 = north = image top. */

@@ -36,8 +36,19 @@ export interface Assets {
   structures?: { type: 'FeatureCollection'; features: any[] };
   datasets?: Array<{ id: string; title: string; status: Status; [k: string]: unknown }>;
   methods?: unknown;
+  /** Optional (T11): buildings_index.{json,bin}, buildings_attrs.bin, buildings_kel.json. */
+  buildings?: BuildingsAssets;
+  /** Optional (T11): population.json; absent = no population numbers are shown. */
+  population?: Array<{ kel_id: number; name: string; pop: number; year: number; source: string }>;
   /** One record per requested asset; missing ones have ok=false. */
   records: AssetRecord[];
+}
+
+export interface BuildingsAssets {
+  index: { count: number; status: Status; source: string; attrs_sidecar?: { fields: Array<{ name: string; dtype: string; nodata?: number }> } };
+  indexBuf: ArrayBuffer;
+  attrsBuf: ArrayBuffer | null;
+  kel: Array<{ kel_id: number; name: string; aoi_area_frac: number }>;
 }
 
 export const GRID_NAMES = ['dem', 'vel', 'vel_sigma', 'sea'] as const;
@@ -102,4 +113,37 @@ export async function loadAssets(f: Fetcher = fetch, base = DATA_BASE): Promise<
   jobs.push(attempt('methods', async () => { out.methods = await getJson(f, `${base}methods.json`, 'methods'); }));
   await Promise.all(jobs);
   return out;
+}
+
+/**
+ * Optional T11 assets (buildings + population). Appends one record per asset to assets.records;
+ * missing files are recorded (ok=false), never thrown. population.json is expected to be absent for now.
+ */
+export async function loadExposureAssets(assets: Assets, f: Fetcher = fetch, base = DATA_BASE): Promise<void> {
+  const rec = (id: string, ok: boolean, error?: string) => assets.records.push({ id, ok, error });
+  try {
+    const index = (await getJson(f, `${base}buildings_index.json`, 'buildings_index')) as BuildingsAssets['index'];
+    const res = await f(`${base}buildings_index.bin`);
+    if (!res.ok) throw new Error(`HTTP ${res.status} (.bin)`);
+    const indexBuf = await res.arrayBuffer();
+    if (indexBuf.byteLength !== index.count * 10) throw new Error(`ukuran buildings_index.bin ${indexBuf.byteLength} != ${index.count} x 10`);
+    let attrsBuf: ArrayBuffer | null = null;
+    try {
+      const ra = await f(`${base}buildings_attrs.bin`);
+      if (ra.ok) attrsBuf = await ra.arrayBuffer();
+    } catch { /* attrs are optional */ }
+    const kt = await f(`${base}buildings_kel.json`);
+    if (!kt.ok) throw new Error(`HTTP ${kt.status} (buildings_kel.json)`);
+    const kel = JSON.parse(await kt.text()) as BuildingsAssets['kel'];
+    assets.buildings = { index, indexBuf, attrsBuf, kel };
+    rec('buildings', true);
+  } catch (e) {
+    rec('buildings', false, e instanceof Error ? e.message : String(e));
+  }
+  try {
+    assets.population = (await getJson(f, `${base}population.json`, 'population')) as NonNullable<Assets['population']>;
+    rec('population', true);
+  } catch (e) {
+    rec('population', false, e instanceof Error ? e.message : String(e));
+  }
 }

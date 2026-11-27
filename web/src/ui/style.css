@@ -48,3 +48,11 @@ ul.missing li{padding:2px 0}.warn{color:var(--indikatif)}.ok{color:var(--nyata)}
 display:flex;align-items:center;justify-content:center;font-weight:700;box-shadow:0 0 4px rgba(0,0,0,.5)}
 .split-label{position:absolute;top:8px;padding:2px 8px;border-radius:3px;background:rgba(10,15,22,.85);color:#fff;font-size:11px;white-space:nowrap}
 .split-label.left{right:10px}.split-label.right{left:10px}
+
+.mono{font-family:ui-monospace,monospace;font-size:10px}
+.profdrawer{position:absolute;left:0;right:0;bottom:0;height:310px;z-index:9;background:rgba(22,33,45,.96);border-top:1px solid var(--line);padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+.profdrawer[hidden]{display:none}
+.profhead{display:flex;align-items:center;gap:10px}.profhead strong{flex:1}
+.profhead .profdatum{width:auto}
+.profbox{position:relative;flex:1;min-height:0}
+.profdrawer>.mt-btn{align-self:flex-start;width:auto}

@@ -27,7 +27,8 @@ describe('rob logic', () => {
     expect(depthColor(0)[3]).toBe(0);
     expect(depthColor(29)).toEqual(depthColor(1));
     expect(depthColor(30)).not.toEqual(depthColor(29));
-    expect(depthColor(100)).not.toEqual(depthColor(99));
+    expect(depthColor(100)).toEqual(depthColor(99));
+    expect(depthColor(101)).not.toEqual(depthColor(100));
     const out = new Uint8ClampedArray(8);
     depthToRgba(Int16Array.of(0, 150), out);
     expect(out[3]).toBe(0);

@@ -5,12 +5,13 @@ import { AOI } from '../../core/aoi';
 import type { Assets, Grid } from '../../core/loader';
 import { gOfT } from '../../core/projections';
 import type { StructureInput } from '../../core/hydro';
-import type { FloodResponse, InitMessage, RunMessage } from '../../worker/flood.worker';
+import type { BuildingsMessage, FloodResponse, InitMessage, RunMessage } from '../../worker/flood.worker';
 import { store, type AppState } from '../../state';
 import type { RobPanel } from '../../ui/layout';
 import { createBadge } from '../../ui/badges';
 import { buildStructureInputs, structuresKey } from '../gsw/logic';
 import { registry } from '../gsw/registry';
+import type { ExposureController } from '../exposure';
 import { createSplitDivider } from '../gsw/compare';
 import {
   DEPTH_CLASSES, chartYears, composeWL, computeIndicators, defaultTideLevel, depthToRgba, effectiveTd, gScenario,
@@ -48,12 +49,14 @@ class FloodClient {
   }
   /** Replace the structure set (worker takes structures only on init, so the grid is re-sent; messages stay ordered). */
   setStructures(structures: StructureInput[]): void { this.postInit(structures); }
-  async run(params: RunMessage['params']) {
+  /** Building centroid cells for exposure counting (T11); the worker keeps them across init messages. */
+  setBuildings(cell: Uint32Array): void { this.worker.postMessage({ type: 'buildings', cell: cell.slice() } satisfies BuildingsMessage); }
+  async run(params: RunMessage['params'], withBuildings = false) {
     await this.ready;
     const id = this.nextId++;
     return new Promise<Extract<FloodResponse, { type: 'result' }>>((res) => {
       this.pending.set(id, res);
-      this.worker.postMessage({ type: 'run', id, params } satisfies RunMessage);
+      this.worker.postMessage({ type: 'run', id, params, withBuildings } satisfies RunMessage);
     });
   }
 }
@@ -90,7 +93,7 @@ class DepthLayer {
   }
 }
 
-export function initRob(viewer: Viewer, panel: RobPanel, assets: Assets): void {
+export function initRob(viewer: Viewer, panel: RobPanel, assets: Assets, exposure?: ExposureController): void {
   const dem = assets.grids.dem, vel = assets.grids.vel, sea = assets.grids.sea;
   const tide = assets.tide as { tide_type: string; levels_m: Record<string, number> } | undefined;
   const slr = assets.slr as SlrJson | undefined;
@@ -115,6 +118,7 @@ export function initRob(viewer: Viewer, panel: RobPanel, assets: Assets): void {
   const { width: W, height: H, cell_m } = dem.header;
   const cellHa = (cell_m * cell_m) / 10000;
   const mapClient = new FloodClient({ dem: dem.data as Int16Array, vel: vel.data as Int16Array, sea: sea.data as Uint8Array, width: W, height: H }, cell_m);
+  if (exposure?.cells) mapClient.setBuildings(exposure.cells);
   const chartClient = new FloodClient({ dem: dem.data as Int16Array, vel: vel.data as Int16Array, sea: sea.data as Uint8Array, width: W, height: H }, cell_m);
 
   const paramsFor = (s: AppState, pct: string, t: number) => {
@@ -179,7 +183,7 @@ export function initRob(viewer: Viewer, panel: RobPanel, assets: Assets): void {
     }
     syncBase();
     // Compare mode: second run without gsw33 segments (existing dikes kept) (left), main run WITH structures (right).
-    const [r, rb] = await Promise.all([mapClient.run(p), s.compare && baseClient ? baseClient.run(p) : Promise.resolve(null)]);
+    const [r, rb] = await Promise.all([mapClient.run(p, !!exposure?.cells), s.compare && baseClient ? baseClient.run(p) : Promise.resolve(null)]);
     if (my !== latest) return; // stale
     const ind = computeIndicators(dem.data as Int16Array, vel.data as Int16Array, sea.data as Uint8Array, r.depth, p.g);
     panel.setIndicators({
@@ -187,6 +191,7 @@ export function initRob(viewer: Viewer, panel: RobPanel, assets: Assets): void {
       wetVelNodataCells: ind.wetVelNodataCells, wetVelNodataHa: ind.wetVelNodataCells * cellHa, busy: false,
       compare: s.compare, wetAreaBaseHa: rb ? rb.stats.wetAreaHa : null,
     });
+    exposure?.update(r.depth, r.buildings, s.compare);
     divider.show(s.compare);
     void mainLayer.show(r.depth, s.compare ? SplitDirection.RIGHT : SplitDirection.NONE);
     if (rb) void baseLayer.show(rb.depth, SplitDirection.LEFT); else baseLayer.clear();

@@ -2,11 +2,13 @@ import { Viewer, Rectangle, Ion, ImageryLayer, OpenStreetMapImageryProvider } fr
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import './ui/style.css';
 import { AOI } from './core/aoi';
-import { loadAssets } from './core/loader';
+import { loadAssets, loadExposureAssets } from './core/loader';
 import { seedStructures } from './state';
 import { buildLayout } from './ui/layout';
 import { initRob } from './modules/rob';
 import { initGsw } from './modules/gsw';
+import { initExposure } from './modules/exposure';
+import { initProfile } from './modules/profile';
 import { initMethods, initMethodsRoutes, attachMethodsButtons, type MethodsData } from './modules/methods';
 
 Ion.defaultAccessToken = ''; // no Ion; OSM base until T01 terrain lands
@@ -19,11 +21,15 @@ const viewer = new Viewer(layout.cesiumHost, {
 viewer.camera.setView({ destination: Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north) });
 (window as any).viewer = viewer;
 
-loadAssets().then((assets) => {
+loadAssets().then(async (assets) => {
+  await loadExposureAssets(assets);
   layout.setAssets(assets);
   if (assets.structures) seedStructures(assets.structures.features);
   initGsw(viewer, layout.gsw, assets); // before initRob: rob reads the segment registry
-  initRob(viewer, layout.rob, assets);
+  const dem = assets.grids.dem;
+  const exposure = dem ? initExposure(viewer, layout.exposure, assets, dem.header.width, dem.header.height) : undefined;
+  initRob(viewer, layout.rob, assets, exposure);
+  initProfile(viewer, layout.profile, assets);
   if (assets.methods) {
     initMethods(assets.methods as MethodsData);
     initMethodsRoutes();
