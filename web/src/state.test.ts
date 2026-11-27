@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createStore, clampYear, store, setYear, setStructure, seedStructures, DEFAULT_STATE } from './state';
+import { createStore, clampYear, store, setYear, setStructure, seedStructures, addStructure, removeStructure, emptyStructure, DEFAULT_STATE } from './state';
 
 describe('store', () => {
   it('notifies subscribers on change only', () => {
@@ -47,5 +47,15 @@ describe('app state', () => {
     expect(store.get().structures['gsw33-01'].active).toBe(true);
     setStructure('gsw33-01', { crest0_m: 4, dH: 0.5, t_r: 2070 });
     expect(store.get().structures['gsw33-01']).toMatchObject({ crest0_m: 4, dH: 0.5, t_r: 2070, start_year: 2030 });
+  });
+  it('adds an empty structure with nulls (no invented defaults), clears to null, removes', () => {
+    addStructure('gsw33-09');
+    expect(store.get().structures['gsw33-09']).toEqual(emptyStructure());
+    expect(emptyStructure()).toMatchObject({ crest0_m: null, end_year: null, start_year: null, dH: null, t_r: null, settlement: 'local' });
+    setStructure('gsw33-09', { crest0_m: 3 });
+    setStructure('gsw33-09', { crest0_m: null });
+    expect(store.get().structures['gsw33-09'].crest0_m).toBeNull();
+    removeStructure('gsw33-09');
+    expect(store.get().structures['gsw33-09']).toBeUndefined();
   });
 });

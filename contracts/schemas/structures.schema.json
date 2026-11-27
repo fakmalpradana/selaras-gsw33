@@ -61,7 +61,7 @@
         "minimum": 1
        },
        "status": {
-        "const": "Indikatif"
+        "enum": ["Indikatif", "Sintetis"]
        },
        "crest0_m": {
         "type": [

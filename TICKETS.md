@@ -77,7 +77,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - Indikator: luas tergenang (ha), elevasi darat rata-rata belakang tanggul, grafik luas vs tahun (Chart.js) untuk skenario aktif + pita p17–p83.
 **Terima:** peta 2026 (HAT) dibandingkan dengan lokasi rob yang dilaporkan (Marunda Pulo, Kalibaru); screenshot di laporan.
 
-### [ ] T10 Modul GSW interaktif (sonnet-coder)
+### [x] T10 Modul GSW interaktif (sonnet-coder)
 - Editor parameter per ruas: crest0, start/end, settlement, peninggian (ΔH, t_r). Default dari `structures.geojson`.
 - Render `WallGraphics` per ruas; ruas belum selesai transparan; tinggi = C_k(t).
 - Freeboard minimum per ruas + tahun pertama F < 0; tandai ruas merah saat terlimpasi.

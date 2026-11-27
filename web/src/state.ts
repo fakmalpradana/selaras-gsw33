@@ -12,10 +12,11 @@ export const YEAR_MAX = 2100;
 export interface StructureState {
   active: boolean;
   crest0_m: number | null; // null = user must supply (contract: crest0_m null)
-  start_year: number;
-  end_year: number;
-  settlement: 'local' | number; // 'local' = InSAR velocity at site; number = mm/yr
-  dH: number; // raising height (m)
+  start_year: number | null; // null = not entered (cleared field is stored as null, never 0)
+  end_year: number | null; // e_k; null = not entered -> segment inactive
+  /** 'local' or null = default of METHODS §3 (mean InSAR v over the segment cells); number = mm/yr. */
+  settlement: 'local' | number | null;
+  dH: number | null; // raising height (m); null = none
   t_r: number | null; // raising year; null = no raising scheduled
 }
 
@@ -93,6 +94,22 @@ export function setYear(y: number): void {
 
 export function setStructure(id: string, patch: Partial<StructureState>): void {
   store.set((s) => ({ structures: { ...s.structures, [id]: { ...s.structures[id], ...patch } } }));
+}
+
+/** New structure with nothing invented: every number without a source is null (segment stays inactive). */
+export function emptyStructure(): StructureState {
+  return { active: true, crest0_m: null, start_year: null, end_year: null, settlement: 'local', dH: null, t_r: null };
+}
+
+export function addStructure(id: string, st: StructureState = emptyStructure()): void {
+  store.set((s) => ({ structures: { ...s.structures, [id]: st } }));
+}
+
+export function removeStructure(id: string): void {
+  store.set((s) => {
+    const { [id]: _drop, ...rest } = s.structures;
+    return { structures: rest };
+  });
 }
 
 /** Minimal shape of a structures.geojson feature needed to seed state. */

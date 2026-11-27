@@ -1,5 +1,5 @@
 // Plain-DOM layout: left control panel, centre Cesium host, right indicators, bottom timeline, debug panel.
-import { store, setYear, setStructure, YEAR_MIN, YEAR_MAX, type AppState, type Ssp, type Percentile,
+import { store, setYear, YEAR_MIN, YEAR_MAX, type AppState, type Ssp, type Percentile,
   type SubsidenceScenario, type TideLevel } from '../state';
 import type { Assets } from '../core/loader';
 import { createBadge, resolveLayers } from './badges';
@@ -11,6 +11,9 @@ export interface RobIndicatorValues {
   wetVelNodataCells: number | null;
   wetVelNodataHa: number | null;
   busy: boolean;
+  /** compare mode only: wet area without GSW (null = hide). */
+  wetAreaBaseHa?: number | null;
+  compare?: boolean;
 }
 export interface RobPanel {
   setIndicators(v: RobIndicatorValues): void;
@@ -18,7 +21,15 @@ export interface RobPanel {
   chartNote: HTMLElement;
   legend: HTMLElement;
 }
-export interface Layout { cesiumHost: HTMLElement; setAssets(a: Assets): void; rob: RobPanel }
+/** DOM hooks the GSW module fills (editor, draw/export buttons, per-segment indicators). */
+export interface GswPanel {
+  structBox: HTMLElement;
+  drawBtn: HTMLButtonElement;
+  exportBtn: HTMLButtonElement;
+  hint: HTMLElement;
+  indBox: HTMLElement;
+}
+export interface Layout { cesiumHost: HTMLElement; setAssets(a: Assets): void; rob: RobPanel; gsw: GswPanel }
 
 const nf = (v: number, d = 1) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -105,33 +116,18 @@ export function buildLayout(root: HTMLElement): Layout {
 
   const cmp = el('input'); cmp.type = 'checkbox'; cmp.checked = s0.compare;
   cmp.addEventListener('change', () => store.set({ compare: cmp.checked }));
-  const cmpLabel = el('label', 'check'); cmpLabel.append(cmp, el('span', undefined, 'Mode bandingkan'));
+  const cmpLabel = withM('flood', el('label', 'check')); cmpLabel.append(cmp, el('span', undefined, 'Mode bandingkan'));
   left.append(cmpLabel);
 
   left.append(el('h3', undefined, 'Struktur (tanggul / GSW)'));
+  const drawBtn = el('button', 'btn', 'Gambar ruas');
+  const exportBtn = el('button', 'btn small', 'Unduh ruas (GeoJSON)');
+  exportBtn.disabled = true;
+  const btnRow = withM('crest', el('div', 'btnrow')); btnRow.append(drawBtn, exportBtn);
+  const gswHint = el('p', 'muted small', 'Klik titik di globe, klik ganda untuk selesai, Esc untuk batal.');
   const structBox = el('div', 'structs');
   structBox.append(el('p', 'muted', 'Belum ada data struktur.'));
-  left.append(structBox);
-
-  function renderStructures(): void {
-    const ids = Object.keys(store.get().structures);
-    structBox.replaceChildren();
-    if (!ids.length) { structBox.append(el('p', 'muted', 'Belum ada data struktur.')); return; }
-    for (const id of ids) {
-      const st = store.get().structures[id];
-      const row = el('div', 'struct');
-      const cb = el('input'); cb.type = 'checkbox'; cb.checked = st.active;
-      cb.addEventListener('change', () => setStructure(id, { active: cb.checked }));
-      const lab = el('label', 'check'); lab.append(cb, el('span', undefined, id));
-      row.append(lab);
-      const crest = num(st.crest0_m ?? 0, (v) => setStructure(id, { crest0_m: v }), 0.1);
-      if (st.crest0_m === null) { crest.value = ''; crest.placeholder = 'wajib diisi'; }
-      row.append(field('Tinggi puncak (m)', crest, st.crest0_m === null ? 'Wajib diisi pengguna' : undefined));
-      structBox.append(row);
-    }
-  }
-  renderStructures();
-  let lastStructKeys = '';
+  left.append(btnRow, gswHint, structBox);
 
   // ---- right: indicators ----
   right.append(el('h2', undefined, 'Indikator'));
@@ -148,11 +144,20 @@ export function buildLayout(root: HTMLElement): Layout {
   addRow('tide', 'Level pasut', 'wl');
   addRow('wl', 'WL(t)', 'wl');
   addRow('area', 'Luas tergenang', 'flood');
+  const areaLbl = ind.lastElementChild!.previousElementSibling as HTMLElement;
+  addRow('areabase', 'Luas tergenang tanpa GSW', 'flood');
+  const baseLbl = ind.lastElementChild!.previousElementSibling as HTMLElement;
+  baseLbl.hidden = true; robDd.areabase.hidden = true;
   addRow('zg', 'Z_g rata-rata sel darat', 'zg');
   addRow('velnd', 'Basah, v nodata', 'zg');
   const zgNote = el('p', 'muted small', 'Z_g rata-rata = rerata Z_g(t) semua sel darat (bukan laut, bukan nodata) di AOI; bukan hanya belakang tanggul. Sel v nodata dihitung v = 0 (penurunan tidak diketahui).');
   zgNote.dataset.methods = 'zg';
   right.append(zgNote);
+  right.append(el('h3', undefined, 'Ruas struktur (freeboard)'));
+  const gswInd = el('div', 'gswind');
+  gswInd.dataset.methods = 'crest';
+  gswInd.append(el('p', 'muted small', 'Belum ada ruas aktif.'));
+  right.append(gswInd);
   const valNote = el('p', 'muted small', 'Hasil = genangan potensial (bathtub terkoneksi), belum divalidasi terhadap lokasi rob yang dilaporkan.');
   valNote.dataset.methods = 'validation';
   right.append(valNote);
@@ -177,6 +182,10 @@ export function buildLayout(root: HTMLElement): Layout {
     setIndicators(v) {
       robDd.wl.textContent = v.wlM === null ? '—' : `${nf(v.wlM, 2)} m MSL`;
       robDd.area.textContent = v.wetAreaHa === null ? '—' : `${nf(v.wetAreaHa)} ha${v.busy ? ' …' : ''}`;
+      const cmpOn = v.compare === true;
+      areaLbl.firstChild!.textContent = cmpOn ? 'Luas tergenang dengan GSW' : 'Luas tergenang';
+      baseLbl.hidden = !cmpOn; robDd.areabase.hidden = !cmpOn;
+      robDd.areabase.textContent = v.wetAreaBaseHa == null ? '—' : `${nf(v.wetAreaBaseHa)} ha`;
       robDd.zg.textContent = v.meanZgM === null ? '—' : `${nf(v.meanZgM, 2)} m`;
       robDd.velnd.textContent = v.wetVelNodataCells === null ? '—'
         : `${v.wetVelNodataCells.toLocaleString('id-ID')} sel (${nf(v.wetVelNodataHa ?? 0)} ha)`;
@@ -245,11 +254,9 @@ export function buildLayout(root: HTMLElement): Layout {
     yearLbl.textContent = String(s.year);
     debug.textContent = JSON.stringify(s, null, 2);
     renderIndicators(s);
-    const keys = Object.keys(s.structures).join('|');
-    if (keys !== lastStructKeys) { lastStructKeys = keys; renderStructures(); }
   };
   store.subscribe((s) => refresh(s));
   refresh(store.get());
 
-  return { cesiumHost, setAssets, rob };
+  return { cesiumHost, setAssets, rob, gsw: { structBox, drawBtn, exportBtn, hint: gswHint, indBox: gswInd } };
 }

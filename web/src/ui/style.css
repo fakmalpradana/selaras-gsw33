@@ -35,3 +35,16 @@ ul.missing li{padding:2px 0}.warn{color:var(--indikatif)}.ok{color:var(--nyata)}
 
 .small{font-size:11px;margin:6px 0}.chartbox{position:relative;height:200px}
 .legend{display:flex;flex-direction:column;gap:3px}.legend .sw{display:inline-block;width:14px;height:10px;margin-right:6px;border-radius:2px}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.btn:disabled{opacity:.45;cursor:default}
+.struct.inactive{border-color:var(--indikatif)}
+.struct-head{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.struct-head .check{flex:1;margin:0}
+.gswrow{border:1px solid var(--line);border-radius:3px;padding:4px 6px;margin-bottom:6px}
+.gswrow dd.bad{color:#ff6b66;font-weight:600}
+.split-divider{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff;z-index:5;cursor:ew-resize;touch-action:none}
+.split-divider[hidden]{display:none}
+.split-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:14px;background:#fff;color:#0f1720;
+display:flex;align-items:center;justify-content:center;font-weight:700;box-shadow:0 0 4px rgba(0,0,0,.5)}
+.split-label{position:absolute;top:8px;padding:2px 8px;border-radius:3px;background:rgba(10,15,22,.85);color:#fff;font-size:11px;white-space:nowrap}
+.split-label.left{right:10px}.split-label.right{left:10px}
