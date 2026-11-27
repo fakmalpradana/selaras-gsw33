@@ -1,0 +1,65 @@
+{
+ "count": 186366,
+ "fields": [
+  {
+   "name": "cell",
+   "dtype": "uint32"
+  },
+  {
+   "name": "pop_share",
+   "dtype": "float32"
+  },
+  {
+   "name": "kel",
+   "dtype": "uint16"
+  }
+ ],
+ "layout": "row-packed, little-endian, no padding, 10 bytes/row (cell u4, pop_share f4, kel u2)",
+ "cell_index": "row*width+col on the AOI grid (dem.json); centroid of footprint clipped to AOI",
+ "kel_zero": "kel 0 = centroid outside known DKI kelurahan (e.g. Bekasi side); pop_share = 0",
+ "pop_share_rule": "footprint area / total footprint area of its kelurahan buildings inside the AOI; sums to 1 over buildings inside the AOI. Kelurahan population inside the AOI = kel pop x aoi_area_frac (buildings_kel.json; uniform-area assumption), then x pop_share per building (METHODS 5)",
+ "source": "© OpenStreetMap contributors (ODbL), Overpass 2026-11-26; kelurahan boundaries: kelurahan_dki.geojson (DKI, supplied by owner); z0_cm from dem.bin, v_mm from vel.bin",
+ "status": "Indikatif",
+ "notes": [
+  "Population data not available: no population.json; pop_share only.",
+  "Height: only explicit OSM `height` (m) is used; METHODS.md gives no per-floor value so building:levels is NOT converted and height stays null otherwise.",
+  "Counts: total 186366, with explicit height 22, levels-only (height null) 1504, kel 0 46518, z0 nodata 0, v nodata 2306.",
+  "OSM completeness varies; footprints are not an official register."
+ ],
+ "attrs_sidecar": {
+  "file": "buildings_attrs.bin",
+  "layout": "row-packed little-endian, 10 bytes/row, same row order",
+  "fields": [
+   {
+    "name": "z0_cm",
+    "dtype": "int16",
+    "nodata": -32768
+   },
+   {
+    "name": "v_mm",
+    "dtype": "int16",
+    "nodata": -32768
+   },
+   {
+    "name": "area_m2",
+    "dtype": "float32"
+   },
+   {
+    "name": "height_dm",
+    "dtype": "int16",
+    "nodata": -1
+   }
+  ]
+ },
+ "stats": {
+  "parsed": 186366,
+  "total": 186366,
+  "with_height": 22,
+  "levels_only_no_height": 1504,
+  "kel0": 46518,
+  "dki": 139848,
+  "z0_nodata": 0,
+  "v_nodata": 2306,
+  "kel_count_used": 23
+ }
+}

@@ -46,7 +46,7 @@ Waktu dalam WIB, Kamis 26 → Jumat 27 Nov 2026. Titik potong scope: 03.30 WIB.
 - `z0_cm` dari dem.bin di centroid, `v_mm` dari vel.bin; `kel_id` dari batas kelurahan/desa.
 - Penduduk per kelurahan (Open Data Jakarta) / desa (BPS) → `pop_share` ∝ luas footprint.
 - 3D Tiles via convertwin → `buildings/`; `buildings_index.bin/.json`; `population.json`.
-**Terima:** Σ pop_share × pop per kelurahan = pop sumber (toleransi 0,1%); tileset terbuka di Cesium sandcastle.
+**Terima:** Σ pop_share × pop × aoi_area_frac per kelurahan = pop sumber di dalam AOI (toleransi 0,1%) [T05a bangunan selesai; penduduk menunggu data]; tileset terbuka di Cesium sandcastle.
 
 ### [ ] T06 Struktur (Akmal + sonnet-data)
 - Akmal digitasi di QGIS: tanggul NCICD eksisting (Marunda/Kalibaru) dan trase GSW 3.3 indikatif, dibagi ruas.

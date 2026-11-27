@@ -78,6 +78,8 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 
 - Bangunan tergenang bila d di centroid > 0. Kelas: < 0,3 m; 0,3–1 m; > 1 m.
 - Penduduk kelurahan/desa dibagi ke bangunan ∝ luas footprint (dasimetrik). Terpapar = Σ porsi bangunan tergenang. Estimasi.
+- Kelurahan/desa yang terpotong batas AOI: penduduk di dalam AOI = pop × (luas kelurahan ∩ AOI / luas kelurahan), asumsi kepadatan seragam per luas; porsi bangunan dinormalisasi atas bangunan di dalam AOI (`aoi_area_frac` di `buildings_kel.json`).
+- Tinggi bangunan hanya dari atribut `height` OSM; tanpa nilai default per lantai (tinggi tidak dipakai dalam perhitungan genangan).
 
 <!-- id: validation -->
 ## 6. Validasi dan sensitivitas
