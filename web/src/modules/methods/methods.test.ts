@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import katex from 'katex';
 import { renderSection, renderAll, renderLimitations, inlineMd, escapeHtml, type MethodsData } from './render';
-import { ensureMethodsButton } from './methods';
+import { ensureMethodsButton, initMethods } from './methods';
 
 const data: MethodsData = JSON.parse(readFileSync(new URL('../../../public/data/methods.json', import.meta.url), 'utf8'));
 
@@ -49,7 +49,7 @@ function fakeEl(id: string) {
     getAttribute: (n: string) => (n === 'data-methods' ? id : null),
     querySelector: () => children.find((c) => c.className === 'mt-btn') ?? null,
     appendChild: (c: any) => children.push(c),
-    ownerDocument: { createElement: () => ({ className: '', setAttribute() {}, addEventListener() {} }) },
+    ownerDocument: { createElement: () => ({ className: '', attrs: {} as Record<string, string>, setAttribute(n: string, v: string) { this.attrs[n] = v; }, addEventListener() {} }) },
   };
 }
 
@@ -60,5 +60,13 @@ describe('buttons', () => {
     expect(ensureMethodsButton(el)).toBe(false);
     expect(el.children.length).toBe(1);
     expect(el.children[0].textContent).toBe('Metode');
+    expect(el.children[0].attrs['aria-label']).toBe('Metode: wl'); // no methods loaded yet: falls back to the section id
+  });
+  it('accessible name carries the section title once methods are loaded', () => {
+    initMethods(data);
+    const el = fakeEl('crest');
+    ensureMethodsButton(el);
+    const title = data.sections.find((x) => x.id === 'crest')!.title;
+    expect(el.children[0].attrs['aria-label']).toBe(`Metode: ${title}`);
   });
 });

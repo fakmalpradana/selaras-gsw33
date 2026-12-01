@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runFlood, type FloodGrid, type StructureInput } from '../../core/hydro';
 import { emptyStructure, type StructureState } from '../../state';
 import {
-  buildStructureInputs, gridToLonLat, isComplete, isFourConnected, lonLatToGrid, nextSegmentId, rasterizePolyline,
+  buildStructureInputs, validateStructureUpload, gridToLonLat, isComplete, isFourConnected, lonLatToGrid, nextSegmentId, rasterizePolyline,
   segmentIndicator, structuresKey, toParams, toStructuresGeoJSON, type Bounds, type LonLat, type Segment,
 } from './logic';
 import { validate } from '../../core/contracts';
@@ -182,5 +182,27 @@ describe('export / ids', () => {
     const gj = toStructuresGeoJSON([seg], { 'gsw33-01': emptyStructure() }, 10);
     expect(gj.features[0].properties).toMatchObject({ crest0_m: null, start_year: null, end_year: null });
     expect(validate('structures', gj).length).toBeGreaterThan(0);
+  });
+});
+
+describe('upload guards', () => {
+  const B = { west: 0, east: 10, south: 0, north: 10 };
+  const ft = (id: string, coords: unknown) => ({ properties: { id }, geometry: { coordinates: coords } });
+  it('rasterizePolyline returns empty for non-finite input (never loops)', () => {
+    expect(rasterizePolyline([[0, 0], [NaN, 5]], B, 10, 10)).toEqual([]);
+    expect(rasterizePolyline([[0, 0], [Infinity, 5]], B, 10, 10)).toEqual([]);
+    expect(rasterizePolyline([[0, 0], [5, 5]], B, NaN, 10)).toEqual([]);
+  });
+  it('accepts a valid file', () => {
+    expect(validateStructureUpload({ features: [ft('gsw33-01', [[1, 1], [2, 2]])] }, B, [])).toBeNull();
+  });
+  it('rejects bad coordinates, short lines, out of AOI, duplicate ids', () => {
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1]])] }, B, [])).toMatch(/minimal 2 titik/);
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1], [null, 2]])] }, B, [])).toMatch(/terhingga/);
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1], [Infinity, 2]])] }, B, [])).toMatch(/terhingga/);
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1], [11, 2]])] }, B, [])).toMatch(/luar wilayah/);
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1], [2, 2]])] }, B, ['a'])).toMatch(/sudah dipakai/);
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1], [2, 2]]), ft('a', [[1, 1], [2, 2]])] }, B, [])).toMatch(/sudah dipakai/);
+    expect(validateStructureUpload({ features: [] }, B, [])).toMatch(/tidak berisi/);
   });
 });

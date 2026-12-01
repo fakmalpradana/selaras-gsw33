@@ -10,6 +10,8 @@ import { gOfT } from '../../core/projections';
 import { store } from '../../state';
 import type { ProfilePanel } from '../../ui/layout';
 import { createBadge } from '../../ui/badges';
+import { mapMode } from '../../ui/mode';
+import { CHART_FONT, themeColors } from '../../ui/theme';
 import { buildStructureInputs } from '../gsw/logic';
 import { lonLatToGrid, type LonLat } from '../gsw/logic';
 import { registry } from '../gsw/registry';
@@ -18,12 +20,15 @@ import { buildProfile, parseDatumOffset, sampleLine, structureCellMap, type Prof
 
 const nf = (v: number, d = 2) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets): void {
+const BTN_LABEL = 'Buat profil melintang';
+
+export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets): { refreshTheme(): void } {
+  const noop = { refreshTheme() { /* no module */ } };
   const dem = assets.grids.dem, vel = assets.grids.vel, sea = assets.grids.sea;
   const tide = assets.tide as { levels_m: Record<string, number> } | undefined;
   const slr = assets.slr as SlrJson | undefined;
   if (!dem || !vel || !sea || !tide || !slr) {
-    panel.btn.disabled = true; panel.hint.textContent = 'Data DEM/vel/sea/pasut/SLR tidak lengkap; profil nonaktif.'; return;
+    panel.btn.disabled = true; panel.hint.textContent = 'Data DEM/vel/sea/pasut/SLR tidak lengkap; profil nonaktif.'; return noop;
   }
   const { width: W, height: H, cell_m } = dem.header;
   const offsetM = parseDatumOffset(dem.header.source); // null = not recorded -> treated as no shift, stated in the note
@@ -37,22 +42,34 @@ export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets)
     type: 'line',
     data: {
       datasets: [
-        { label: 'Z_g(x,t) datum asli', data: [], borderColor: '#d8a24a', backgroundColor: '#d8a24a', borderWidth: 2, pointRadius: 0, spanGaps: false },
-        { label: 'Z_g(x,t) datum diselaraskan', data: [], borderColor: '#2ecc71', borderWidth: 1.5, borderDash: [6, 4], pointRadius: 0, spanGaps: false, hidden: true },
-        { label: 'WL(t)', data: [], borderColor: '#3aa0ff', borderWidth: 2, pointRadius: 0 },
-        { label: 'Puncak struktur C_k(t)', data: [], borderColor: '#e5322d', backgroundColor: '#e5322d', showLine: false, pointStyle: 'rect', pointRadius: 4 },
-        { label: 'Laut terbuka (sel sea.bin)', data: [], borderColor: '#78c8ff', backgroundColor: '#78c8ff', showLine: false, pointStyle: 'triangle', pointRadius: 3 },
+        { label: 'Z_g(x,t) datum asli', data: [], borderWidth: 2, pointRadius: 0, spanGaps: false },
+        { label: 'Z_g(x,t) datum diselaraskan', data: [], borderWidth: 1.5, borderDash: [6, 4], pointRadius: 0, spanGaps: false, hidden: true },
+        { label: 'WL(t)', data: [], borderWidth: 2, pointRadius: 0 },
+        { label: 'Puncak struktur C_k(t)', data: [], showLine: false, pointStyle: 'rect', pointRadius: 4 },
+        { label: 'Laut terbuka (sel sea.bin)', data: [], showLine: false, pointStyle: 'triangle', pointRadius: 3 },
       ],
     },
     options: {
       animation: false, responsive: true, maintainAspectRatio: false, parsing: false,
-      plugins: { legend: { labels: { color: '#8da2b5', boxWidth: 10 } } },
+      plugins: { legend: { labels: { boxWidth: 10 } } },
       scales: {
-        x: { type: 'linear', title: { display: true, text: 'Jarak sepanjang garis (m)', color: '#8da2b5' }, ticks: { color: '#8da2b5' } },
-        y: { title: { display: true, text: 'Elevasi (m)', color: '#8da2b5' }, ticks: { color: '#8da2b5' } },
+        x: { type: 'linear', title: { display: true, text: 'Jarak sepanjang garis (m)' } },
+        y: { title: { display: true, text: 'Elevasi (m)' } },
       },
     },
   });
+  /** Chart.js has no CSS: push the active theme's tokens into every colour option (Siang / Malam). */
+  function applyTheme(): void {
+    const c = themeColors();
+    const cols = [c.oker, c.ok, c.accent, c.danger, c.depth[1]];
+    chart.data.datasets.forEach((d, i) => { (d as any).borderColor = cols[i]; (d as any).backgroundColor = cols[i]; });
+    const o = chart.options as any;
+    o.font = { family: CHART_FONT };
+    o.plugins.legend.labels.color = c.muted;
+    for (const ax of ['x', 'y']) { o.scales[ax].ticks.color = c.muted; o.scales[ax].title.color = c.muted; o.scales[ax].grid = { color: c.rule }; o.scales[ax].border = { color: c.rule }; }
+    chart.update('none');
+  }
+  applyTheme();
 
   const pts = (x: number[], y: (number | null)[]) => x.map((xx, i) => ({ x: xx, y: y[i] as number }));
   const only = (x: number[], y: (number | null)[]) => x.flatMap((xx, i) => (y[i] === null ? [] : [{ x: xx, y: y[i] as number }]));
@@ -102,9 +119,9 @@ export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets)
   function drawMarkers(a: LonLat, b: LonLat | null): void {
     clearMarkers();
     for (const p of b ? [a, b] : [a]) {
-      markers.push(viewer.entities.add({ position: Cartesian3.fromDegrees(p[0], p[1]), point: { pixelSize: 9, color: Color.YELLOW, outlineColor: Color.BLACK, outlineWidth: 1 } }));
+      markers.push(viewer.entities.add({ position: Cartesian3.fromDegrees(p[0], p[1]), point: { pixelSize: 9, color: Color.fromCssColorString(themeColors().accent), outlineColor: Color.fromCssColorString(themeColors().surface0), outlineWidth: 2 } }));
     }
-    if (b) markers.push(viewer.entities.add({ polyline: { positions: Cartesian3.fromDegreesArray([a[0], a[1], b[0], b[1]]), width: 2, material: Color.YELLOW } }));
+    if (b) markers.push(viewer.entities.add({ polyline: { positions: Cartesian3.fromDegreesArray([a[0], a[1], b[0], b[1]]), width: 2, material: Color.fromCssColorString(themeColors().accent) } }));
   }
 
   function setLine(a: LonLat, b: LonLat): void {
@@ -127,16 +144,16 @@ export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets)
   };
   const inAoi = (p: LonLat): boolean => p[0] >= AOI.west && p[0] <= AOI.east && p[1] >= AOI.south && p[1] <= AOI.north;
   function stopPick(msg: string): void {
-    picking = false; first = null;
+    picking = false; first = null; mapMode.set('profile', false);
     handler?.destroy(); handler = null;
     window.removeEventListener('keydown', onKey);
     viewer.canvas.style.cursor = '';
-    panel.btn.textContent = 'Profil';
+    panel.btn.textContent = BTN_LABEL;
     panel.hint.textContent = msg;
   }
   function onKey(e: KeyboardEvent): void { if (e.key === 'Escape') { clearMarkers(); stopPick('Dibatalkan.'); } }
   function startPick(): void {
-    picking = true; first = null;
+    picking = true; first = null; mapMode.set('profile', true);
     clearMarkers();
     panel.btn.textContent = 'Batal';
     panel.hint.textContent = 'Klik titik pertama (mis. di laut), lalu titik kedua (darat). Esc = batal.';
@@ -148,7 +165,7 @@ export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets)
       if (!inAoi(p)) { panel.hint.textContent = 'Titik di luar AOI diabaikan.'; return; }
       if (!first) { first = p; drawMarkers(p, null); panel.hint.textContent = 'Klik titik kedua.'; return; }
       const a = first;
-      stopPick('Profil dibuat. Klik "Profil" untuk garis baru.');
+      stopPick('Profil dibuat. Klik "Buat profil melintang" untuk garis baru.');
       setLine(a, p);
     }, ScreenSpaceEventType.LEFT_CLICK);
     window.addEventListener('keydown', onKey);
@@ -157,4 +174,5 @@ export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets)
   panel.closeBtn.addEventListener('click', () => { panel.drawer.hidden = true; clearMarkers(); line = null; });
 
   (window as any).__profile = { setLine };
+  return { refreshTheme() { applyTheme(); if (line) drawMarkers(line[0], line[1]); } };
 }

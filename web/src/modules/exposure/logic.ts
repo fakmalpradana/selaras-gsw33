@@ -134,3 +134,25 @@ export function cellCentreLonLat(cell: number, b: Bounds, W: number, H: number):
   const row = (cell - col) / W;
   return gridToLonLat(col + 0.5, row + 0.5, b, W, H);
 }
+
+/**
+ * Per-kelurahan wet-building counts by depth class from the wet building indices of one run.
+ * Layout: out[kel*3 + class] (class 0 = <0,3 m, 1 = 0,3-1 m, 2 = >1 m); `slots` = max kel id + 1 (kel 0 = outside known kelurahan).
+ */
+export function kelClassCounts(wetIdx: Uint32Array, cell: Uint32Array, kel: Uint16Array, depth: Int16Array, slots: number): Uint32Array {
+  const out = new Uint32Array(slots * 3);
+  for (let j = 0; j < wetIdx.length; j++) {
+    const i = wetIdx[j];
+    const k = kel[i];
+    if (k >= slots) continue;
+    out[k * 3 + depthClassOf(depth[cell[i]])]++;
+  }
+  return out;
+}
+
+/** Number of buildings per kelurahan id (length = slots). */
+export function buildingsPerKel(kel: Uint16Array, slots: number): Uint32Array {
+  const out = new Uint32Array(slots);
+  for (let i = 0; i < kel.length; i++) if (kel[i] < slots) out[kel[i]]++;
+  return out;
+}

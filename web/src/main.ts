@@ -1,37 +1,103 @@
-import { Viewer, Rectangle, Ion, ImageryLayer, OpenStreetMapImageryProvider } from 'cesium';
+import { Cartesian3, Color, Ion, Rectangle, Viewer } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
+import '@fontsource-variable/plus-jakarta-sans';
 import './ui/style.css';
 import { AOI } from './core/aoi';
-import { loadAssets, loadExposureAssets } from './core/loader';
-import { seedStructures } from './state';
+import { isListed, loadAssets, loadExposureAssets, loadGrid } from './core/loader';
+import { seedStructures, store } from './state';
 import { buildLayout } from './ui/layout';
+import { getTheme, initTheme, onThemeChange, themeColors } from './ui/theme';
+import { applyBasemap } from './ui/basemap';
 import { initRob } from './modules/rob';
+import { initGauge } from './modules/rob/gauge';
 import { initGsw } from './modules/gsw';
 import { initExposure } from './modules/exposure';
 import { initProfile } from './modules/profile';
+import { initInspector } from './modules/inspector';
+import { initLayers } from './modules/layers';
+import { initSummary } from './modules/summary';
+import { initData } from './modules/data';
+import { analysis } from './modules/analysis';
 import { initAbout } from './ui/about';
 import { initMethods, initMethodsRoutes, attachMethodsButtons, type MethodsData } from './modules/methods';
 
-Ion.defaultAccessToken = ''; // no Ion; OSM base until T01 terrain lands
-const layout = buildLayout(document.getElementById('app')!);
+Ion.defaultAccessToken = ''; // no Ion: CARTO raster basemap, no terrain until T01
+initTheme(); // before the UI is built, so the first paint already has the right tokens
+const reducedMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+const layout = buildLayout(document.getElementById('app')!);
+for (const v of [layout.views.ringkasan, layout.views.data]) {
+  const p = document.createElement('div'); p.className = 'page'; p.setAttribute('aria-busy', 'true');
+  p.innerHTML = '<p class="muted">Memuat data…</p>'; v.replaceChildren(p);
+}
+
+// The Cesium viewer is created once and kept alive; it only renders while the Peta 3D view is on screen.
 const viewer = new Viewer(layout.cesiumHost, {
-  baseLayer: new ImageryLayer(new OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' })),
-  baseLayerPicker: false, geocoder: false, timeline: false, animation: false, navigationInstructionsInitiallyVisible: false,
+  baseLayer: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+  fullscreenButton: false, infoBox: false, selectionIndicator: false, timeline: false, animation: false, navigationInstructionsInitiallyVisible: false,
+  useDefaultRenderLoop: false,
 });
-viewer.camera.setView({ destination: Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north) });
+applyBasemap(viewer, getTheme());
+const aoiRect = Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north);
+let framed = false;
+layout.onView((v) => {
+  if (v === 'peta') {
+    viewer.useDefaultRenderLoop = true;
+    viewer.resize();
+    if (!framed) { framed = true; viewer.camera.setView({ destination: aoiRect }); }
+    viewer.scene.requestRender();
+  } else viewer.useDefaultRenderLoop = false;
+});
+const flyTo = (dest: Cartesian3 | Rectangle): void => { viewer.camera.flyTo({ destination: dest, duration: reducedMotion() ? 0 : 1.2 }); };
+layout.zoom.in.addEventListener('click', () => viewer.camera.zoomIn(viewer.camera.positionCartographic.height * 0.4));
+layout.zoom.out.addEventListener('click', () => viewer.camera.zoomOut(viewer.camera.positionCartographic.height * 0.6));
+layout.zoom.home.addEventListener('click', () => flyTo(aoiRect));
 (window as any).viewer = viewer;
+(window as any).__analysis = analysis;
+store.set({ year: 2050 }); // opening year: same as the approved design (the timeline still spans 2026–2100)
 
 loadAssets().then(async (assets) => {
   await loadExposureAssets(assets);
+  if (isListed(assets.datasets, 'dem_source.bin')) {
+    try { assets.grids.dem_source = await loadGrid('dem_source'); } catch { /* optional layer: toggle stays hidden */ }
+  }
   layout.setAssets(assets);
   initAbout(assets.datasets);
   if (assets.structures) seedStructures(assets.structures.features);
-  initGsw(viewer, layout.gsw, assets); // before initRob: rob reads the segment registry
+  const gsw = initGsw(viewer, layout.gsw, assets); // before initRob: rob reads the segment registry
   const dem = assets.grids.dem;
   const exposure = dem ? initExposure(viewer, layout.exposure, assets, dem.header.width, dem.header.height) : undefined;
-  initRob(viewer, layout.rob, assets, exposure);
-  initProfile(viewer, layout.profile, assets);
+  const rob = initRob(viewer, layout.rob, assets, exposure);
+  analysis.init(assets, exposure?.data ?? null);
+  const profile = initProfile(viewer, layout.profile, assets);
+  const layers = initLayers(viewer, layout.layers, assets);
+  const inspector = initInspector(viewer, layout.inspector.box, assets);
+  initGauge(layout, assets);
+
+  const summary = initSummary(layout.views.ringkasan, { assets, buildings: exposure?.data ?? null, openUpload: () => { layout.openUpload(); } });
+  layout.gsw.uploadInput.addEventListener('change', () => { if (layout.gsw.uploadInput.files?.length) location.hash = '#/peta'; });
+  const data = initData(layout.views.data, {
+    assets, buildings: exposure?.data ?? null, attrs: exposure?.attrs ?? null,
+    openUpload: () => { layout.openUpload(); },
+    exportStructures: () => { if (!layout.gsw.exportBtn.disabled) layout.gsw.exportBtn.click(); },
+    flyTo(lon, lat) {
+      window.setTimeout(() => {
+        flyTo(Cartesian3.fromDegrees(lon, lat, 700));
+        viewer.entities.removeById('selaras-fly-marker');
+        viewer.entities.add({ id: 'selaras-fly-marker', position: Cartesian3.fromDegrees(lon, lat), point: { pixelSize: 12, color: Color.TRANSPARENT, outlineColor: Color.fromCssColorString(themeColors().accent), outlineWidth: 3 } });
+      }, 60);
+    },
+  });
+  layout.onView((v) => { if (v === 'ringkasan') summary.onShow(); if (v === 'data') data.onShow(); });
+
+  // Theme change: restyle everything that is not plain CSS (flood canvas, basemap, walls, points, Chart.js, minimap).
+  onThemeChange((t) => {
+    applyBasemap(viewer, t);
+    rob.refreshTheme(); gsw.refreshTheme(); exposure?.refreshTheme(); profile.refreshTheme();
+    layers.refreshTheme(); inspector.refreshTheme(); summary.refreshTheme();
+    viewer.scene.requestRender();
+  });
+
   if (assets.methods) {
     initMethods(assets.methods as MethodsData);
     initMethodsRoutes();

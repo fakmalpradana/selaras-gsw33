@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeWL, computeIndicators, defaultTideLevel, depthColor, depthToRgba, effectiveTd, gScenario, chartYears } from './logic';
+import { composeWL, computeIndicators, defaultTideLevel, depthColor, depthToRgba, effectiveTd, gScenario, chartYears, hexToRgb, paletteFromHex } from './logic';
 import { NODATA } from '../../core/hydro';
 
 const slr = { years: [2020, 2030], ssp: { ssp245: { p50: [0.1, 0.2] } } };
@@ -33,6 +33,16 @@ describe('rob logic', () => {
     depthToRgba(Int16Array.of(0, 150), out);
     expect(out[3]).toBe(0);
     expect(out[7]).toBeGreaterThan(0);
+  });
+  it('themed palette from hex tokens', () => {
+    expect(hexToRgb('#9CC8E8')).toEqual([156, 200, 232]);
+    expect(hexToRgb('nope')).toBeNull();
+    const pal = paletteFromHex(['#2E6BA6', '#4C9BE3', '#A9DBFF']);
+    expect(depthColor(10, pal).slice(0, 3)).toEqual([46, 107, 166]);
+    expect(depthColor(50, pal).slice(0, 3)).toEqual([76, 155, 227]);
+    expect(depthColor(100, pal)).toEqual(depthColor(50, pal)); // 1 m belongs to the 0,3-1 class
+    expect(depthColor(101, pal).slice(0, 3)).toEqual([169, 219, 255]);
+    expect(paletteFromHex(['x', 'y', 'z'])[0][3]).toBe(215);
   });
   it('indicators', () => {
     const dem = Int16Array.of(100, 200, NODATA, 50);

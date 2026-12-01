@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import {
-  cellCentreLonLat, classifyBuildings, depthClassOf, exposedPopulation, parseBuildingsAttrs, parseBuildingsIndex, parsePacked, rowBytes,
+  buildingsPerKel, cellCentreLonLat, classifyBuildings, kelClassCounts, depthClassOf, exposedPopulation, parseBuildingsAttrs, parseBuildingsIndex, parsePacked, rowBytes,
 } from './logic';
 
 function packIndex(rows: { cell: number; share: number; kel: number }[]): ArrayBuffer {
@@ -80,5 +80,18 @@ describe('cell -> lon/lat', () => {
     const [lon, lat] = cellCentreLonLat(2 * 10 + 3, b, 10, 10); // col 3, row 2
     expect(lon).toBeCloseTo(100 + 3.5, 9);
     expect(lat).toBeCloseTo(0 - 2.5, 9);
+  });
+});
+
+describe('per-kelurahan counts', () => {
+  it('splits wet buildings by kel and depth class; kel 0 kept; counts per kel', () => {
+    const cell = Uint32Array.of(0, 1, 2, 3, 3);
+    const kel = Uint16Array.of(1, 1, 2, 0, 2);
+    const depth = Int16Array.of(10, 50, 0, 150);
+    const r = classifyBuildings(cell, depth);
+    const k = kelClassCounts(r.wetIdx, cell, kel, depth, 3);
+    expect(Array.from(k)).toEqual([0, 0, 1, 1, 1, 0, 0, 0, 1]); // kel0: >1 m; kel1: <0.3 + 0.3-1; kel2: >1 m (cell 3)
+    expect(k.reduce((a, b) => a + b, 0)).toBe(r.counts.total);
+    expect(Array.from(buildingsPerKel(kel, 3))).toEqual([1, 2, 2]);
   });
 });

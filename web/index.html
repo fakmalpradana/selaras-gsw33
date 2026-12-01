@@ -1,5 +1,16 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="data:,"><title>SELARAS 3.3</title></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="data:,"><title>SELARAS 3.3</title>
+<script>
+// Set the theme before first paint (same rule as src/ui/theme.ts: stored mode, else prefers-color-scheme).
+(function () {
+  var m = 'auto';
+  try { m = localStorage.getItem('selaras-theme') || 'auto'; } catch (e) {}
+  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var t = m === 'siang' || m === 'malam' ? m : (dark ? 'malam' : 'siang');
+  var r = document.documentElement;
+  r.dataset.theme = t; r.dataset.themeMode = m; r.style.colorScheme = t === 'malam' ? 'dark' : 'light';
+})();
+</script></head>
 <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
 </html>

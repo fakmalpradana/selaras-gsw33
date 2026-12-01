@@ -1,10 +1,12 @@
-// Plain-DOM layout: left control panel, centre Cesium host, right indicators, bottom timeline, debug panel.
-import { store, setYear, YEAR_MIN, YEAR_MAX, type AppState, type Ssp, type Percentile,
-  type SubsidenceScenario, type TideLevel } from '../state';
+// Plain-DOM shell: top bar with the three views (Ringkasan / Peta 3D / Data), prototype strip, and the Peta 3D screen
+// (controls | map with papan duga | inspector | timeline). Ringkasan and Data are filled by their own modules.
+import { store, setYear, YEAR_MIN, YEAR_MAX, type AppState, type Ssp, type Percentile, type SubsidenceScenario, type TideLevel } from '../state';
 import type { Assets } from '../core/loader';
-import { createBadge, resolveLayers, BADGE_HINT } from './badges';
+import { createBadge, resolveLayers, BADGE_HINT, type BadgeStatus } from './badges';
 import { DEMO_PRESETS } from './presets';
-import { BANNER_TEXT } from './about';
+import { el, labelled } from './dom';
+import { buildThemeToggle } from './theme';
+import { VIEWS, hashOf, initRouter, type ViewId } from './router';
 
 export interface RobIndicatorValues {
   wlM: number | null;
@@ -19,15 +21,17 @@ export interface RobIndicatorValues {
 }
 export interface RobPanel {
   setIndicators(v: RobIndicatorValues): void;
-  chartCanvas: HTMLCanvasElement;
-  chartNote: HTMLElement;
-  legend: HTMLElement;
+  /** "Genangan" layer toggle (checked = flood raster visible). */
+  floodToggle: HTMLInputElement;
 }
-/** DOM hooks the GSW module fills (editor, draw/export buttons, per-segment indicators). */
+/** DOM hooks the GSW module fills (editor, draw/export/upload buttons, per-segment indicators). */
 export interface GswPanel {
   structBox: HTMLElement;
   drawBtn: HTMLButtonElement;
   exportBtn: HTMLButtonElement;
+  uploadInput: HTMLInputElement;
+  /** "Ruas struktur" layer toggle (walls and lines on the map). */
+  wallsToggle: HTMLInputElement;
   hint: HTMLElement;
   indBox: HTMLElement;
 }
@@ -54,24 +58,41 @@ export interface ProfilePanel {
   info: HTMLElement;
   closeBtn: HTMLButtonElement;
 }
-export interface Layout { cesiumHost: HTMLElement; setAssets(a: Assets): void; rob: RobPanel; gsw: GswPanel; exposure: ExposurePanel; profile: ProfilePanel }
+export interface GaugeValues {
+  year: number;
+  wlM: number | null;
+  /** Selected tide level (m), drawn as the dashed tick. */
+  tideM: number | null;
+  areaHa: number | null;
+  /** null = unknown; 'busy' = being computed. */
+  range: { p17: number; p83: number } | 'busy' | null;
+  overtopped: boolean;
+}
+export interface LayerToggles {
+  vel: HTMLInputElement; demsrc: HTMLInputElement;
+  /** Show a toggle row only when its renderer works (vel, demsrc). */
+  reveal(id: 'vel' | 'demsrc'): void;
+  legendHost: HTMLElement;
+}
+export interface Layout {
+  cesiumHost: HTMLElement;
+  mapWrap: HTMLElement;
+  setAssets(a: Assets): void;
+  rob: RobPanel; gsw: GswPanel; exposure: ExposurePanel; profile: ProfilePanel;
+  views: Record<ViewId, HTMLElement>;
+  gauge: { set(v: GaugeValues): void };
+  timeline: { setOvertopYear(y: number | null): void };
+  inspector: { box: HTMLElement };
+  layers: LayerToggles;
+  zoom: { in: HTMLButtonElement; out: HTMLButtonElement; home: HTMLButtonElement };
+  /** Open the file chooser for structures.geojson (used by the Ringkasan / Data buttons). */
+  openUpload(): void;
+  onView(fn: (v: ViewId) => void): void;
+  currentView(): ViewId;
+}
 
 const nf = (v: number, d = 1) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-function field(label: string, input: HTMLElement, note?: string, methods?: string): HTMLElement {
-  const w = el('label', 'field');
-  if (methods) w.dataset.methods = methods;
-  w.append(el('span', 'field-label', label), input);
-  if (note) w.append(el('span', 'field-note', note));
-  return w;
-}
+const nf0 = (v: number) => Math.round(v).toLocaleString('id-ID');
 
 function withM(m: string, e: HTMLElement): HTMLElement { e.dataset.methods = m; return e; }
 
@@ -92,274 +113,434 @@ function num(value: number, on: (v: number) => void, step = 1, min?: number, max
   return i;
 }
 
+function group(title: string, ...kids: (HTMLElement | null)[]): HTMLElement {
+  const g = el('section', 'grp');
+  g.append(el('h2', undefined, title));
+  for (const k of kids) if (k) g.append(k);
+  return g;
+}
+
+function details(summary: string, ...kids: HTMLElement[]): HTMLDetailsElement {
+  const d = el('details');
+  d.append(el('summary', undefined, summary));
+  const body = el('div'); body.style.cssText = 'display:flex;flex-direction:column;gap:12px;padding-top:12px';
+  body.append(...kids);
+  d.append(body);
+  return d;
+}
+
+const isFormField = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName));
+
+/** Status of a layer id (datasets.json), "Belum ada data" when absent or when its file failed to load. */
+export function layerStatus(a: Assets | null, id: string): BadgeStatus {
+  if (id === 'buildings') return a?.buildings ? a.buildings.index.status : 'Belum ada data';
+  return resolveLayers(a).find((l) => l.id === id)?.status ?? 'Belum ada data';
+}
+
 export function buildLayout(root: HTMLElement): Layout {
   root.className = 'shell';
+
+  // ---- top bar ----
   const header = el('header', 'topbar');
-  header.append(el('strong', undefined, 'SELARAS 3.3'),
-    el('span', 'sub', 'Digital Twin Rob & Giant Sea Wall — Cilincing–Marunda'));
-  const dbgBtn = el('button', 'btn small', 'Debug');
-  const nav = el('nav', 'topnav');
-  for (const [h, t] of [['#/tentang', 'Tentang'], ['#/metode', 'Metode'], ['#/keterbatasan', 'Keterbatasan']] as const) {
-    const a = el('a', undefined, t); a.href = h; nav.append(a);
+  const brand = el('div', 'brand');
+  brand.append(el('strong', undefined, 'SELARAS 3.3'), el('span', undefined, 'Rob dan Giant Sea Wall, Cilincing–Marunda'));
+  const tabs = el('nav', 'tabs'); tabs.setAttribute('aria-label', 'Tampilan');
+  const tabLinks = new Map<ViewId, HTMLAnchorElement>();
+  for (const v of VIEWS) { const a = el('a', 'tab', v.label); a.href = hashOf(v.id); tabs.append(a); tabLinks.set(v.id, a); }
+  const links = el('nav', 'toplinks'); links.setAttribute('aria-label', 'Dokumentasi');
+  for (const [h, t] of [['#/metode', 'Metode'], ['#/keterbatasan', 'Keterbatasan'], ['#/tentang', 'Tentang']] as const) {
+    const a = el('a', undefined, t); a.href = h; links.append(a);
   }
-  header.append(nav, dbgBtn);
-  const banner = el('div', 'banner', BANNER_TEXT);
-  banner.setAttribute('role', 'note');
+  header.append(brand, tabs, el('div', 'topspace'), links, buildThemeToggle());
+  const strip = el('div', 'protostrip');
+  strip.setAttribute('role', 'note');
+  strip.append(el('span', 'tag', 'Prototipe'), el('span', undefined, 'DEM Sintetis, bukan untuk keputusan. Belum terikat ke MSL Jakarta; hasil hanya untuk diskusi koordinasi.'));
 
-  const left = el('aside', 'panel left');
-  const right = el('aside', 'panel right');
-  const center = el('main', 'center');
-  const cesiumHost = el('div', 'cesium-host');
-  const debug = el('pre', 'debug');
-  debug.hidden = true;
-  const drawer = el('section', 'profdrawer');
-  drawer.hidden = true;
-  drawer.dataset.methods = 'zg';
-  const dHead = el('div', 'profhead');
-  dHead.append(el('strong', undefined, 'Profil melintang Z_g(x,t)'));
-  const datumSelect = select<'asli' | 'selaras'>([['asli', 'Datum asli'], ['selaras', 'Datum diselaraskan']], 'asli', () => undefined);
-  datumSelect.className = 'profdatum';
-  const profClose = el('button', 'btn small', 'Tutup');
-  dHead.append(datumSelect, profClose);
-  const dBox = el('div', 'profbox');
-  const profCanvas = el('canvas');
-  dBox.append(profCanvas);
-  const datumNote = el('p', 'muted small', '');
-  const profInfo = el('p', 'muted small', '');
-  drawer.append(dHead, dBox, datumNote, profInfo);
-  center.append(cesiumHost, drawer, debug);
-  dbgBtn.addEventListener('click', () => { debug.hidden = !debug.hidden; });
+  // ---- views ----
+  const views = el('div', 'views');
+  const vRingkasan = el('main', 'view ringkasan'); vRingkasan.id = 'view-ringkasan';
+  const vData = el('main', 'view data'); vData.id = 'view-data';
+  const vPeta = el('main', 'view peta'); vPeta.id = 'view-peta';
+  views.append(vRingkasan, vPeta, vData);
+  root.append(header, strip, views);
 
-  // ---- left: controls ----
+  // ================= Peta 3D =================
   const s0 = store.get();
-  left.append(el('h2', undefined, 'Kontrol'));
-  const presetRow = el('div', 'btnrow presets');
+  const ctl = el('aside', 'ctl'); ctl.setAttribute('aria-label', 'Kontrol skenario');
+  const insp = el('aside', 'insp'); insp.setAttribute('aria-label', 'Inspektor');
+  const mapWrap = el('section', 'mapwrap'); mapWrap.setAttribute('aria-label', 'Peta');
+  const cesiumHost = el('div', 'cesium-host');
+  mapWrap.append(cesiumHost);
+
+  // -- Skenario --
+  const presetRow = el('div', 'btnrow');
   for (const pr of DEMO_PRESETS) {
-    const b = el('button', 'btn small', pr.label); b.title = pr.desc; b.dataset.preset = pr.id;
+    const b = el('button', 'btn small', pr.label.replace('Skenario demo', 'Demo')); b.type = 'button';
+    b.title = pr.desc; b.dataset.preset = pr.id; b.setAttribute('aria-label', `${pr.label}: ${pr.desc}`);
     b.addEventListener('click', () => store.set(pr.patch));
     presetRow.append(b);
   }
-  left.append(presetRow, el('p', 'muted small', 'Preset hanya mengatur tahun, SSP, persentil, level pasut, dan penurunan tanah (tren); tanpa parameter struktur.'));
-  const sspSelect = select<Ssp>([['ssp126', 'SSP1-2.6'], ['ssp245', 'SSP2-4.5'], ['ssp585', 'SSP5-8.5']], s0.ssp, (v) => store.set({ ssp: v }));
+  const sspSelect = select<Ssp>([['ssp245', 'SSP2-4.5 (menengah)'], ['ssp126', 'SSP1-2.6 (rendah)'], ['ssp585', 'SSP5-8.5 (tinggi)']], s0.ssp, (v) => store.set({ ssp: v }));
   sspSelect.dataset.ctl = 'ssp';
-  left.append(withM('wl', field('Skenario SSP', sspSelect)));
-  const pctSelect = select<Percentile>([['p17', 'P17'], ['p50', 'P50'], ['p83', 'P83']], s0.percentile, (v) => store.set({ percentile: v }));
-  pctSelect.dataset.ctl = 'percentile';
-  left.append(withM('wl', field('Persentil SLR', pctSelect)));
-  const tideSelect = select<TideLevel>([['LAT', 'LAT'], ['MLLW', 'MLLW'], ['MHWS', 'MHWS'], ['MHHW', 'MHHW'], ['HAT', 'HAT']],
-    s0.tide, (v) => store.set({ tide: v }));
+  const pctGroup = el('div', 'segctl'); pctGroup.setAttribute('role', 'group'); pctGroup.setAttribute('aria-label', 'Persentil'); pctGroup.dataset.ctl = 'percentile';
+  const pctBtns = new Map<Percentile, HTMLButtonElement>();
+  for (const p of ['p17', 'p50', 'p83'] as Percentile[]) {
+    const b = el('button', 'seg', p); b.type = 'button'; b.dataset.value = p;
+    b.addEventListener('click', () => store.set({ percentile: p }));
+    pctBtns.set(p, b); pctGroup.append(b);
+  }
+  const pctField = el('div', 'fld', 'Persentil'); pctField.dataset.methods = 'wl'; pctField.append(pctGroup);
+  const tideSelect = select<TideLevel>([['LAT', 'LAT'], ['MLLW', 'MLLW'], ['MHWS', 'MHWS'], ['MHHW', 'MHHW'], ['HAT', 'HAT']], s0.tide, (v) => store.set({ tide: v }));
   tideSelect.dataset.ctl = 'tide';
-  left.append(withM('wl', field('Level pasut', tideSelect)));
-  left.append(withM('wl', field('η tambahan (m)', num(s0.eta, (v) => store.set({ eta: v }), 0.05), 'Parameter pengguna; default 0')));
-  const tdInput = num(s0.td, (v) => store.set({ td: v }), 1);
-  const tdField = field('t_d — epoch DEM (tahun)', tdInput,
-    'Parameter pengguna; dem.json tanpa epoch, default t_d = t0 = 2026 (METHODS §2). Dipakai bila epoch kosong.');
-  tdField.querySelector('.field-label')!.append(' ', createBadge('Sintetis'));
-  tdField.dataset.methods = 'zg';
-  left.append(tdField);
-  left.append(withM('flood', field('Konektivitas', select<'4' | '8'>([['4', '4 tetangga'], ['8', '8 tetangga']], String(s0.connectivity) as '4' | '8',
-    (v) => store.set({ connectivity: v === '4' ? 4 : 8 })))));
+  const connSel = select<'4' | '8'>([['4', '4 tetangga'], ['8', '8 tetangga']], String(s0.connectivity) as '4' | '8', (v) => store.set({ connectivity: v === '4' ? 4 : 8 }));
+  ctl.append(
+    group('Skenario', presetRow,
+      labelled('Kenaikan muka laut (SSP)', sspSelect, undefined, 'wl'), pctField,
+      labelled('Level pasut', tideSelect, undefined, 'wl'),
+      labelled('Tambahan muka air ekstrem η (m)', num(s0.eta, (v) => store.set({ eta: v }), 0.05), 'Parameter pengguna; nilai awal 0.', 'wl'),
+      details('Parameter lanjutan', labelled('Konektivitas genangan', connSel, undefined, 'flood'))),
+  );
 
-  left.append(el('h3', undefined, 'Penurunan tanah'));
-  const subSelect = select<SubsidenceScenario>(
-    [['trend', 'Tren (laju tetap)'], ['control', 'Pengendalian (peluruhan)'], ['stop', 'Berhenti']],
-    s0.subsidence, (v) => store.set({ subsidence: v }));
+  // -- Penurunan tanah --
+  const subSelect = select<SubsidenceScenario>([['trend', 'Tren berlanjut'], ['control', 'Pengendalian air tanah'], ['stop', 'Berhenti pada tahun t_s']], s0.subsidence, (v) => store.set({ subsidence: v }));
   subSelect.dataset.ctl = 'subsidence';
-  left.append(withM('zg', field('Skenario g(t)', subSelect)));
-  const pnote = 'Parameter pengguna — nilai awal hanya placeholder, bukan fakta ilmiah';
-  left.append(withM('zg', field('t_p (tahun)', num(s0.t_p, (v) => store.set({ t_p: v })), pnote)));
-  left.append(withM('zg', field('τ (tahun)', num(s0.tau, (v) => store.set({ tau: v }), 1, 0), pnote)));
-  left.append(withM('zg', field('t_s (tahun)', num(s0.t_s, (v) => store.set({ t_s: v })), pnote)));
+  const tdField = labelled('Epoch DEM t_d (tahun)', num(s0.td, (v) => store.set({ td: v }), 1), undefined, 'zg');
+  tdField.querySelector('.field-label')!.append(' ', createBadge('Sintetis'));
+  ctl.append(group('Penurunan tanah',
+    labelled('Skenario', subSelect, undefined, 'zg'),
+    details('Parameter lanjutan', tdField,
+      labelled('Awal pengendalian t_p (tahun)', num(s0.t_p, (v) => store.set({ t_p: v })), undefined, 'zg'),
+      labelled('Waktu paruh τ (tahun)', num(s0.tau, (v) => store.set({ tau: v }), 1, 0), undefined, 'zg'),
+      labelled('Penurunan berhenti t_s (tahun)', num(s0.t_s, (v) => store.set({ t_s: v })), undefined, 'zg'),
+      el('p', 'field-note', 'Nilai awal t_d, t_p, τ dan t_s adalah isian pengguna, bukan fakta ilmiah. Ubah sesuai kebijakan yang diuji.'))));
 
+  // -- Struktur --
+  const drawBtn = el('button', 'btn', 'Gambar ruas'); drawBtn.type = 'button';
+  const uploadBtn = el('button', 'btn btn-ghost', 'Unggah'); uploadBtn.type = 'button';
+  uploadBtn.title = 'Unggah structures.geojson';
+  const uploadInput = el('input'); uploadInput.type = 'file'; uploadInput.accept = '.geojson,.json,application/geo+json,application/json';
+  uploadInput.hidden = true; uploadInput.setAttribute('aria-label', 'Berkas structures.geojson');
+  uploadBtn.addEventListener('click', () => uploadInput.click());
+  const exportBtn = el('button', 'btn small', 'Unduh ruas (GeoJSON)'); exportBtn.type = 'button'; exportBtn.disabled = true;
+  const gswHint = el('p', 'field-note', 'Klik titik di globe, klik ganda untuk selesai, Esc untuk batal.');
+  const structBox = el('div'); structBox.style.cssText = 'display:flex;flex-direction:column;gap:10px';
   const cmp = el('input'); cmp.type = 'checkbox'; cmp.checked = s0.compare;
   cmp.addEventListener('change', () => store.set({ compare: cmp.checked }));
-  const cmpLabel = withM('flood', el('label', 'check')); cmpLabel.append(cmp, el('span', undefined, 'Mode bandingkan'));
-  left.append(cmpLabel);
+  const cmpLabel = withM('flood', el('label', 'check')); cmpLabel.append(cmp, el('span', undefined, 'Bandingkan tanpa dan dengan GSW'));
+  const btnRow = withM('crest', el('div', 'btnrow')); btnRow.append(drawBtn, uploadBtn);
+  ctl.append(group('Struktur tanggul dan GSW', btnRow, uploadInput, exportBtn, gswHint, structBox, cmpLabel));
 
-  left.append(el('h3', undefined, 'Struktur (tanggul / GSW)'));
-  const drawBtn = el('button', 'btn', 'Gambar ruas');
-  const exportBtn = el('button', 'btn small', 'Unduh ruas (GeoJSON)');
-  exportBtn.disabled = true;
-  const btnRow = withM('crest', el('div', 'btnrow')); btnRow.append(drawBtn, exportBtn);
-  const gswHint = el('p', 'muted small', 'Klik titik di globe, klik ganda untuk selesai, Esc untuk batal.');
-  const structBox = el('div', 'structs');
-  structBox.append(el('p', 'muted', 'Belum ada data struktur.'));
-  left.append(btnRow, gswHint, structBox);
+  // ---- map overlays ----
+  // papan duga
+  const gauge = el('div', 'ov gauge');
+  gauge.setAttribute('role', 'group'); gauge.setAttribute('aria-label', 'Papan duga');
+  const gTxt = el('div', 'gauge-txt');
+  const gYear = el('span', 'gauge-year', String(s0.year));
+  const gWl = el('span'); const gArea = el('span');
+  const gWlRow = withM('wl', el('div')); const gAreaRow = withM('flood', el('div'));
+  gWlRow.append(gWl); gAreaRow.append(gArea); const gRange = el('span', 'muted small'); const gFlag = el('span', 'gauge-flag');
+  gFlag.hidden = true; gFlag.textContent = 'Ruas terlimpas';
+  gTxt.append(el('span', 'gauge-lbl', 'Tahun'), gYear, gWlRow, gAreaRow, gRange, gFlag);
+  gWlRow.style.marginTop = '8px';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const gSvg = document.createElementNS(SVGNS, 'svg');
+  gSvg.setAttribute('width', '44'); gSvg.setAttribute('height', '150'); gSvg.setAttribute('viewBox', '0 0 44 150'); gSvg.setAttribute('role', 'img');
+  gSvg.innerHTML = '<rect x="14" y="0" width="16" height="150" rx="3" fill="var(--s1)" stroke="var(--rule)"/>' +
+    '<rect class="g-fill" x="14" y="110" width="16" height="0" rx="3" fill="var(--d2)"/>' +
+    '<line x1="8" x2="36" y1="110" y2="110" stroke="var(--ink)" stroke-width="1.5"/>' +
+    '<text x="44" y="113" font-size="10" fill="var(--muted)" text-anchor="end">0</text>' +
+    '<line class="g-tide" x1="10" x2="34" y1="110" y2="110" stroke="var(--muted)" stroke-dasharray="2 2"/>';
+  const gFill = gSvg.querySelector<SVGRectElement>('.g-fill')!, gTide = gSvg.querySelector<SVGLineElement>('.g-tide')!;
+  gauge.append(gTxt, gSvg);
+  const GY = (m: number): number => Math.min(150, Math.max(0, 110 - m * 70));
+  const gaugeApi = {
+    set(v: GaugeValues): void {
+      gYear.textContent = String(v.year);
+      gWl.replaceChildren('Muka air ', el('strong', undefined, v.wlM === null ? '…' : `${nf(v.wlM, 2)} m`), ' MSL');
+      gArea.replaceChildren('Tergenang ', el('strong', undefined, v.areaHa === null ? '…' : `${nf0(v.areaHa)} ha`));
+      gRange.textContent = v.range === 'busy' ? 'p17–p83: menghitung…' : v.range ? `p17–p83: ${nf0(v.range.p17)}–${nf0(v.range.p83)} ha` : 'p17–p83: belum tersedia';
+      gauge.classList.toggle('over', v.overtopped);
+      gFlag.hidden = !v.overtopped;
+      gSvg.setAttribute('aria-label', v.wlM === null ? 'Papan duga' : `Papan duga: muka air ${nf(v.wlM, 2)} m di atas MSL`);
+      if (v.wlM !== null) {
+        const y = GY(v.wlM);
+        gFill.setAttribute('y', String(Math.min(y, 110))); gFill.setAttribute('height', String(Math.abs(110 - y)));
+        gFill.setAttribute('fill', v.overtopped ? 'var(--danger)' : 'var(--d2)');
+      }
+      if (v.tideM !== null) { const ty = String(GY(v.tideM)); gTide.setAttribute('y1', ty); gTide.setAttribute('y2', ty); }
+    },
+  };
+  // legend (depth classes; swatches follow the theme through the same tokens as the canvas)
+  const legendOv = el('div', 'ov legendov'); legendOv.dataset.methods = 'flood';
+  legendOv.append(el('b', undefined, 'Kedalaman genangan'));
+  for (const [v, t] of [['--d1', 'kurang dari 0,3 m'], ['--d2', '0,3–1 m'], ['--d3', 'lebih dari 1 m']] as const) {
+    const r = el('span', 'row'); const sw = el('span', 'sw'); sw.style.background = `var(${v})`; r.append(sw, t); legendOv.append(r);
+  }
+  const legendStatus = el('span'); legendOv.append(legendStatus);
+  const layerLegendHost = el('div'); layerLegendHost.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+  legendOv.append(layerLegendHost);
+  // zoom
+  const zoomBox = el('div', 'ov zoom');
+  const mkZ = (label: string, text: string): HTMLButtonElement => { const b = el('button', 'btn btn-icon', text); b.type = 'button'; b.setAttribute('aria-label', label); return b; };
+  const zIn = mkZ('Perbesar', '+'), zOut = mkZ('Perkecil', '−'), zHome = mkZ('Kembali ke AOI', '');
+  zHome.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M8 2v12"/><circle cx="8" cy="8" r="4"/></svg>';
+  zoomBox.append(zIn, zOut, zHome);
+  // profile drawer (Chart.js lives here)
+  const drawer = el('section', 'profdrawer'); drawer.hidden = true; drawer.dataset.methods = 'zg'; drawer.setAttribute('aria-label', 'Profil melintang');
+  const dHead = el('div', 'profhead');
+  dHead.append(el('strong', undefined, 'Profil melintang Z_g(x,t)'));
+  const datumSelect = select<'asli' | 'selaras'>([['asli', 'Datum asli'], ['selaras', 'Datum diselaraskan']], 'asli', () => undefined);
+  datumSelect.className = 'profdatum'; datumSelect.setAttribute('aria-label', 'Datum profil');
+  const profClose = el('button', 'btn small', 'Tutup'); profClose.type = 'button';
+  dHead.append(datumSelect, profClose);
+  const dBox = el('div', 'profbox'); const profCanvas = el('canvas'); profCanvas.setAttribute('role', 'img'); profCanvas.setAttribute('aria-label', 'Profil melintang tanah dan muka air');
+  dBox.append(profCanvas);
+  const datumNote = el('p', 'muted small', ''); const profInfo = el('p', 'muted small', '');
+  drawer.append(dHead, dBox, datumNote, profInfo);
+  new MutationObserver(() => mapWrap.classList.toggle('has-drawer', !drawer.hidden)).observe(drawer, { attributes: true, attributeFilter: ['hidden'] });
+  mapWrap.append(gauge, zoomBox, legendOv, drawer);
 
-  left.append(el('h3', undefined, 'Profil melintang'));
-  const profBtn = el('button', 'btn', 'Profil');
-  const profHint = el('p', 'muted small', 'Klik "Profil", lalu klik 2 titik di globe (laut ke darat).');
-  const profRow = withM('zg', el('div', 'btnrow')); profRow.append(profBtn);
-  left.append(profRow, profHint);
+  // ---- inspector ----
+  const inspBox = el('div', 'readout');
+  inspBox.append(el('p', 'field-note', 'Klik peta untuk melihat elevasi tanah Z_g, kedalaman, laju turun dan sumber DEM di titik itu.'));
+  const profBtn = el('button', 'btn btn-ghost', 'Buat profil melintang'); profBtn.type = 'button';
+  const profHint = el('p', 'field-note', 'Klik tombol, lalu klik 2 titik di globe (laut ke darat).');
+  const profWrap = withM('zg', el('div')); profWrap.style.cssText = 'display:flex;flex-direction:column;gap:8px'; profWrap.append(profBtn, profHint);
+  const readGrp = group('Titik yang dipilih', inspBox, profWrap);
+  (readGrp.firstElementChild as HTMLElement).dataset.methods = 'zg';
+  insp.append(readGrp);
 
-  // ---- right: indicators ----
-  right.append(el('h2', undefined, 'Indikator'));
-  const ind = el('dl', 'ind');
-  right.append(ind);
+  // layers
+  const floodToggle = el('input'); floodToggle.type = 'checkbox'; floodToggle.checked = true;
+  const buildingsToggle = el('input'); buildingsToggle.type = 'checkbox';
+  const velToggle = el('input'); velToggle.type = 'checkbox';
+  const demToggle = el('input'); demToggle.type = 'checkbox';
+  const wallsToggle = el('input'); wallsToggle.type = 'checkbox'; wallsToggle.checked = true;
+  const layerRows = new Map<string, { row: HTMLLabelElement; slot: HTMLElement }>();
+  const mkLayer = (id: string, text: string, input: HTMLInputElement, hidden = false): HTMLLabelElement => {
+    const row = el('label', 'lyr'); row.dataset.layer = id;
+    const slot = el('span'); slot.style.marginLeft = 'auto';
+    row.append(input, el('span', undefined, text), slot);
+    row.hidden = hidden; layerRows.set(id, { row, slot });
+    const m = ({ flood: 'flood', buildings: 'exposure', vel: 'zg', demsrc: 'limitations', walls: 'crest' } as Record<string, string>)[id];
+    if (m) row.dataset.methods = m;
+    return row;
+  };
+  const layersGrp = group('Lapisan',
+    mkLayer('flood', 'Genangan', floodToggle), mkLayer('buildings', 'Bangunan terdampak', buildingsToggle),
+    mkLayer('vel', 'Laju turun InSAR', velToggle, true), mkLayer('demsrc', 'Sumber DEM (DTM / DEMNAS)', demToggle, true),
+    mkLayer('walls', 'Ruas struktur', wallsToggle));
+  insp.append(layersGrp);
+
+  // exposure counts
+  const expWrap = el('section', 'grp'); expWrap.dataset.methods = 'exposure';
+  const expTitle = el('h2', undefined, `Bangunan tergenang, ${s0.year}`);
+  const expCmp = el('span');
+  const expGrid = el('div', 'cntgrid');
+  const expDd: Record<string, HTMLElement> = {};
+  const CLS: [keyof ExposureCounts, string, string | null][] = [['lt03', 'kurang dari 0,3 m', '--d1'], ['m03to1', '0,3–1 m', '--d2'], ['gt1', 'lebih dari 1 m', '--d3'], ['total', 'Total', null]];
+  for (const [k, l, v] of CLS) {
+    const lab = el('span', k === 'total' ? 'k tot' : 'k');
+    if (v) { const sw = el('span', 'sw'); sw.style.background = `var(${v})`; lab.append(sw); }
+    lab.append(l);
+    const dd = el('b', k === 'total' ? 'tot' : undefined, '—'); expGrid.append(lab, dd); expDd[k] = dd;
+  }
+  const popP = el('p', 'field-note', 'Penduduk terpapar: belum ada data.');
+  const expNote = el('p', 'field-note', 'Footprint OSM (Indikatif, kelengkapan bervariasi). Bangunan sisi Bekasi (kel 0) ikut dihitung, tanpa data penduduk. Tergenang bila d di centroid > 0 (METHODS §5).');
+  const expDebug = el('p', 'field-note mono', '');
+  expWrap.append(expTitle, expCmp, expGrid, popP, expNote, expDebug);
+  expCmp.hidden = true;
+  insp.append(expWrap);
+  const exposure: ExposurePanel = {
+    toggle: buildingsToggle,
+    setCounts(c, busy) {
+      for (const [k] of CLS) expDd[k].textContent = c === null ? '—' : `${nf0(c[k])}${busy ? ' …' : ''}`;
+    },
+    setCompare(on) { expCmp.hidden = !on; expCmp.textContent = on ? 'Mode bandingkan: hitungan untuk skenario dengan GSW.' : ''; expCmp.className = 'field-note'; },
+    setPopulation(t) { popP.textContent = t.endsWith('.') ? t : `${t}.`; },
+    setNote(t) { expNote.textContent = t; },
+    setDebug(t) { expDebug.textContent = t; },
+  };
+
+  // freeboard per segment + technical details
+  const gswInd = el('div'); gswInd.dataset.methods = 'crest'; gswInd.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+  gswInd.append(el('p', 'field-note', 'Belum ada ruas aktif.'));
+  insp.append(group('Freeboard ruas', gswInd));
+
+  const ind = el('dl', 'dl');
   const robDd: Record<string, HTMLElement> = {};
   const addRow = (key: string, label: string, methods: string | null): HTMLElement => {
     const dt = el('dt', undefined, label); const dd = el('dd', undefined, '—');
-    if (methods) { dt.dataset.methods = methods; }
+    if (methods) dt.dataset.methods = methods;
     ind.append(dt, dd); robDd[key] = dd; return dd;
   };
-  addRow('year', 'Tahun', null);
-  addRow('scen', 'SSP / persentil', 'wl');
-  addRow('tide', 'Level pasut', 'wl');
-  addRow('wl', 'WL(t)', 'wl');
+  addRow('scen', 'SSP / persentil', 'wl'); addRow('tide', 'Level pasut', 'wl'); addRow('wl', 'WL(t)', 'wl');
   addRow('area', 'Luas tergenang', 'flood');
   const areaLbl = ind.lastElementChild!.previousElementSibling as HTMLElement;
-  addRow('areabase', 'Luas tergenang tanpa GSW', 'flood');
+  addRow('areabase', 'Luas tanpa GSW', 'flood');
   const baseLbl = ind.lastElementChild!.previousElementSibling as HTMLElement;
   baseLbl.hidden = true; robDd.areabase.hidden = true;
-  addRow('zg', 'Z_g rata-rata sel darat', 'zg');
-  addRow('velnd', 'Basah, v nodata', 'zg');
-  const zgNote = el('p', 'muted small', 'Z_g rata-rata = rerata Z_g(t) semua sel darat (bukan laut, bukan nodata) di AOI; bukan hanya belakang tanggul. Sel v nodata dihitung v = 0 (penurunan tidak diketahui).');
-  zgNote.dataset.methods = 'zg';
-  right.append(zgNote);
-  right.append(el('h3', undefined, 'Ruas struktur (freeboard)'));
-  const gswInd = el('div', 'gswind');
-  gswInd.dataset.methods = 'crest';
-  gswInd.append(el('p', 'muted small', 'Belum ada ruas aktif.'));
-  right.append(gswInd);
-  const valNote = el('p', 'muted small', 'Hasil = genangan potensial (bathtub terkoneksi), belum divalidasi terhadap lokasi rob yang dilaporkan.');
-  valNote.dataset.methods = 'validation';
-  const limNote = el('p', 'muted small', 'Tanpa hujan, banjir sungai, drainase, pompa, gelombang. DEM Sintetis (DTM tanpa ikatan MSL + DEMNAS di luar DKI): tidak layak untuk keputusan rob.');
-  limNote.dataset.methods = 'limitations';
-  const chartWrap = el('div', 'chartwrap');
-  chartWrap.dataset.methods = 'flood';
-  const chartTitle = el('h3', undefined, 'Luas tergenang vs tahun (ha)');
-  const chartCanvas = el('canvas');
-  const chartNote = el('p', 'muted small', '');
-  const chartBox = el('div', 'chartbox');
-  chartBox.append(chartCanvas);
-  chartWrap.append(chartTitle, chartBox, chartNote);
-  right.append(chartWrap);
-  const legend = el('div', 'legend');
-  legend.dataset.methods = 'flood';
+  addRow('zg', 'Z_g rata-rata sel darat', 'zg'); addRow('velnd', 'Basah, v nodata', 'zg');
+  const zgNote = el('p', 'field-note', 'Z_g rata-rata = rerata Z_g(t) semua sel darat (bukan laut, bukan nodata) di AOI. Sel v nodata dihitung v = 0 (penurunan tidak diketahui).');
+  const valNote = withM('validation', el('p', 'field-note', 'Hasil = genangan potensial (bathtub terkoneksi), belum divalidasi terhadap lokasi rob yang dilaporkan.'));
+  const limNote = withM('limitations', el('p', 'field-note', 'Tanpa hujan, banjir sungai, drainase, pompa, gelombang. DEM Sintetis (DTM tanpa ikatan MSL + DEMNAS di luar DKI): tidak layak untuk keputusan rob.'));
+  const layerList = el('ul', 'layers');
+  const missing = el('ul', 'missing');
+  const badgeKey = el('div'); badgeKey.style.cssText = 'display:flex;flex-direction:column;gap:4px;font-size:12px';
+  for (const st of ['Nyata', 'Indikatif', 'Sintetis'] as const) {
+    const row = el('div'); row.append(createBadge(st), ' ', el('span', 'muted', BADGE_HINT[st])); badgeKey.append(row);
+  }
+  const debug = el('pre', 'debug');
+  const techDetails = details('Rincian teknis dan status layer', ind, zgNote, valNote, limNote, badgeKey, el('h3', 'small', 'Status layer'), layerList,
+    el('h3', 'small', 'Berkas data'), missing, el('h3', 'small', 'Keadaan (debug)'), debug);
+  const techGrp = el('section', 'grp'); techGrp.append(techDetails);
+  insp.append(techGrp);
 
   const rob: RobPanel = {
-    chartCanvas, chartNote, legend,
+    floodToggle,
     setIndicators(v) {
       robDd.wl.textContent = v.wlM === null ? '—' : `${nf(v.wlM, 2)} m MSL`;
       robDd.area.textContent = v.wetAreaHa === null ? '—' : `${nf(v.wetAreaHa)} ha${v.busy ? ' …' : ''}`;
       const cmpOn = v.compare === true;
-      areaLbl.firstChild!.textContent = cmpOn ? 'Luas tergenang dengan GSW' : 'Luas tergenang';
+      areaLbl.textContent = cmpOn ? 'Luas dengan GSW' : 'Luas tergenang';
       baseLbl.hidden = !cmpOn; robDd.areabase.hidden = !cmpOn;
       robDd.areabase.textContent = v.wetAreaBaseHa == null ? '—' : `${nf(v.wetAreaBaseHa)} ha`;
       robDd.zg.textContent = v.meanZgM === null ? '—' : `${nf(v.meanZgM, 2)} m`;
-      robDd.velnd.textContent = v.wetVelNodataCells === null ? '—'
-        : `${v.wetVelNodataCells.toLocaleString('id-ID')} sel (${nf(v.wetVelNodataHa ?? 0)} ha)`;
+      robDd.velnd.textContent = v.wetVelNodataCells === null ? '—' : `${v.wetVelNodataCells.toLocaleString('id-ID')} sel (${nf(v.wetVelNodataHa ?? 0)} ha)`;
     },
   };
-  // ---- exposure (T11) ----
-  const expWrap = el('div', 'expwrap');
-  expWrap.dataset.methods = 'exposure';
-  const expTitle = el('h3', undefined, 'Keterpaparan bangunan ');
-  const expCmp = el('span', undefined, '');
-  expTitle.append(expCmp, createBadge('Indikatif'));
-  const expToggle = el('input'); expToggle.type = 'checkbox';
-  const expToggleLbl = el('label', 'check'); expToggleLbl.append(expToggle, el('span', undefined, 'Tampilkan bangunan terdampak'));
-  const expDl = el('dl', 'ind');
-  const expDd: Record<string, HTMLElement> = {};
-  for (const [k, l] of [['lt03', 'Bangunan < 0,3 m'], ['m03to1', 'Bangunan 0,3 – 1 m'], ['gt1', 'Bangunan > 1 m'], ['total', 'Total tergenang']] as const) {
-    const dd = el('dd', undefined, '—'); expDl.append(el('dt', undefined, l), dd); expDd[k] = dd;
-  }
-  const popP = el('p', 'muted small', 'Data penduduk belum tersedia');
-  const expNote = el('p', 'muted small', 'Footprint OSM (Indikatif, kelengkapan bervariasi). Bangunan sisi Bekasi (kel 0) ikut dihitung, tetapi tanpa data penduduk. Bangunan tergenang bila d di centroid > 0 (METHODS §5).');
-  const expDebug = el('p', 'muted small mono', '');
-  expWrap.append(expTitle, expToggleLbl, expDl, popP, expNote, expDebug);
-  right.append(expWrap);
-  const exposure: ExposurePanel = {
-    toggle: expToggle,
-    setCounts(c, busy) {
-      for (const k of ['lt03', 'm03to1', 'gt1', 'total'] as const) {
-        expDd[k].textContent = c === null ? '—' : `${c[k].toLocaleString('id-ID')} bangunan${busy ? ' …' : ''}`;
-      }
-    },
-    setCompare(on) { expCmp.textContent = on ? '(dengan GSW) ' : ''; },
-    setPopulation(t) { popP.textContent = t; },
-    setNote(t) { expNote.textContent = t; },
-    setDebug(t) { expDebug.textContent = t; },
-  };
-  // Consolidated legend: status meanings + per-layer status (from datasets.json) + flood depth classes + files.
-  const legendBox = el('section', 'legendbox');
-  legendBox.append(el('h3', undefined, 'Legenda'));
-  const meaning = el('div', 'badge-key');
-  for (const st of ['Nyata', 'Indikatif', 'Sintetis'] as const) {
-    const row = el('div'); row.append(createBadge(st), ' ', el('span', 'muted', BADGE_HINT[st])); meaning.append(row);
-  }
-  const layerList = el('ul', 'layers');
-  const missing = el('ul', 'missing');
-  legendBox.append(meaning, el('h4', undefined, 'Status layer'), layerList, el('h4', undefined, 'Kedalaman genangan'), legend,
-    el('h4', undefined, 'Berkas data'), missing);
-  right.append(legendBox, valNote, limNote);
 
-  function renderIndicators(s: AppState): void {
-    robDd.year.textContent = String(s.year);
-    robDd.scen.textContent = `${s.ssp} / ${s.percentile}`;
-    robDd.tide.textContent = s.tide;
-    for (const k of ['tide', 'ssp', 'percentile', 'subsidence'] as const) {
-      const sel = left.querySelector<HTMLSelectElement>(`select[data-ctl="${k}"]`);
-      if (sel && sel.value !== s[k]) sel.value = s[k];
-    }
-  }
-
-  function setAssets(a: Assets): void {
+  function renderLayerLists(a: Assets | null): void {
     layerList.replaceChildren();
-    for (const l of resolveLayers(a)) {
-      const li = el('li'); li.append(el('span', undefined, l.label), createBadge(l.status));
-      layerList.append(li);
-    }
+    for (const l of resolveLayers(a)) { const li = el('li'); li.append(el('span', undefined, l.label), createBadge(l.status)); layerList.append(li); }
     missing.replaceChildren();
-    const bad = a.records.filter((r) => !r.ok);
-    if (!bad.length) missing.append(el('li', 'ok', 'Semua berkas termuat.'));
-    for (const r of bad) {
+    for (const r of a?.records.filter((x) => !x.ok) ?? []) {
       const optional = r.id === 'structures' || r.id === 'population';
       const li = el('li', optional ? 'muted' : 'warn', optional ? `${r.id}: belum ada (opsional)` : `${r.id}: tidak tersedia`);
       if (r.error) li.title = r.error;
       missing.append(li);
     }
+    if (a && !missing.children.length) missing.append(el('li', 'ok', 'Semua berkas termuat.'));
   }
-  layerList.append(...resolveLayers(null).map((l) => {
-    const li = el('li'); li.append(el('span', undefined, l.label), createBadge(l.status)); return li;
-  }));
+  renderLayerLists(null);
 
-  // ---- bottom: timeline ----
-  const bottom = el('footer', 'timeline');
-  const play = el('button', 'btn', 'Putar');
+  function setAssets(a: Assets): void {
+    renderLayerLists(a);
+    const chip = (id: string, ds: string): void => { const slot = layerRows.get(id)!.slot; slot.replaceChildren(createBadge(layerStatus(a, ds))); };
+    chip('flood', 'dem'); chip('buildings', 'buildings'); chip('vel', 'vel'); chip('demsrc', 'dem_source');
+    if (a.datasets?.some((d) => d.id === 'structures')) chip('walls', 'structures');
+    legendStatus.replaceChildren(createBadge(layerStatus(a, 'dem')));
+    const tide = a.tide as { levels_m?: Record<string, number> } | undefined;
+    if (tide?.levels_m) {
+      for (const o of Array.from(tideSelect.options)) {
+        const z = tide.levels_m[o.value];
+        if (typeof z === 'number') o.textContent = `${o.value} ${z < 0 ? '−' : '+'}${nf(Math.abs(z), 2)} m`;
+      }
+    }
+  }
+
+  // ---- timeline ----
+  const bottom = el('footer', 'timeline'); bottom.dataset.methods = 'wl';
+  const play = el('button', 'btn btn-primary', 'Putar'); play.type = 'button'; play.setAttribute('aria-pressed', 'false');
   const slider = el('input'); slider.type = 'range'; slider.min = String(YEAR_MIN); slider.max = String(YEAR_MAX);
-  slider.step = '1'; slider.value = String(s0.year);
-  const yearLbl = el('span', 'year', String(s0.year));
+  slider.step = '1'; slider.value = String(s0.year); slider.setAttribute('aria-label', 'Tahun');
+  const ticksRow = el('div', 'tl-ticks');
+  const tickBtns = new Map<number, HTMLButtonElement>();
+  for (const y of [2026, 2030, 2040, 2050, 2060, 2070, 2080, 2090, 2100]) {
+    const b = el('button', 'yr', String(y)); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => setYear(y));
+    tickBtns.set(y, b); ticksRow.append(b);
+  }
+  const dot = el('span', 'tl-dot'); dot.hidden = true; dot.setAttribute('role', 'img');
+  ticksRow.append(dot);
+  const tlMain = el('div', 'tl-main'); tlMain.append(slider, ticksRow);
+  bottom.append(play, tlMain);
   slider.addEventListener('input', () => setYear(Number(slider.value)));
   let timer: number | undefined;
-  const stop = () => { if (timer !== undefined) { clearInterval(timer); timer = undefined; } play.textContent = 'Putar'; };
+  const stop = (): void => { if (timer !== undefined) { clearInterval(timer); timer = undefined; } play.setAttribute('aria-pressed', 'false'); };
   play.addEventListener('click', () => {
     if (timer !== undefined) { stop(); return; }
     if (store.get().year >= YEAR_MAX) setYear(YEAR_MIN);
-    play.textContent = 'Jeda';
+    play.setAttribute('aria-pressed', 'true');
     timer = window.setInterval(() => {
       const y = store.get().year;
       if (y >= YEAR_MAX) { stop(); return; }
       setYear(y + 1);
     }, 250);
   });
-  bottom.append(play, el('span', 'tick', String(YEAR_MIN)), slider, el('span', 'tick', String(YEAR_MAX)), yearLbl);
+  const timelineApi = {
+    setOvertopYear(y: number | null): void {
+      dot.hidden = y === null;
+      if (y === null) return;
+      const f = (y - YEAR_MIN) / (YEAR_MAX - YEAR_MIN);
+      dot.style.left = `calc(16px + (100% - 32px) * ${f})`;
+      dot.setAttribute('aria-label', `Tahun pertama ruas terlimpas: ${y}`);
+      dot.title = `Ruas GSW pertama terlimpas pada ${y}`;
+    },
+  };
+  // keyboard: arrows +-1, PageUp/PageDown +-10 (on the slider, or anywhere on the Peta view outside form fields)
+  document.addEventListener('keydown', (e) => {
+    if (current !== 'peta' || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.querySelector('.mt-overlay:not([hidden])')) return;
+    const onSlider = e.target === slider;
+    if (!onSlider && (isFormField(e.target) || (e.target instanceof HTMLElement && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)))) return;
+    const y = store.get().year;
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1
+      : e.key === 'PageUp' ? 10 : e.key === 'PageDown' ? -10 : 0;
+    if (!step) return;
+    if (onSlider && Math.abs(step) === 1) return; // native range handling already moves by one
+    e.preventDefault();
+    setYear(y + step);
+  });
 
-  root.append(header, banner, left, center, right, bottom);
-
-  // ---- reactive updates ----
-  const refresh = (s: AppState) => {
+  const refresh = (s: AppState): void => {
     slider.value = String(s.year);
-    yearLbl.textContent = String(s.year);
+    slider.setAttribute('aria-valuetext', `Tahun ${s.year}`);
+    for (const [y, b] of tickBtns) b.setAttribute('aria-pressed', String(y === s.year));
+    expTitle.textContent = `Bangunan tergenang, ${s.year}`;
     debug.textContent = JSON.stringify(s, null, 2);
-    renderIndicators(s);
+    robDd.scen.textContent = `${s.ssp} / ${s.percentile}`;
+    robDd.tide.textContent = s.tide;
+    for (const k of ['tide', 'ssp', 'subsidence'] as const) {
+      const sel = ctl.querySelector<HTMLSelectElement>(`select[data-ctl="${k}"]`);
+      if (sel && sel.value !== s[k]) sel.value = s[k];
+    }
+    for (const [p, b] of pctBtns) b.setAttribute('aria-pressed', String(p === s.percentile));
+    cmp.checked = s.compare;
   };
   store.subscribe((s) => refresh(s));
-  refresh(store.get());
+  refresh(s0);
+
+  const petaView = el('div', 'petagrid');
+  petaView.append(ctl, mapWrap, insp, bottom);
+  vPeta.append(petaView);
+
+  // ---- routing ----
+  let current: ViewId = 'ringkasan';
+  const viewEls: Record<ViewId, HTMLElement> = { ringkasan: vRingkasan, peta: vPeta, data: vData };
+  const listeners: ((v: ViewId) => void)[] = [];
+  initRouter((v) => {
+    current = v;
+    for (const id of Object.keys(viewEls) as ViewId[]) viewEls[id].hidden = id !== v;
+    for (const [id, a] of tabLinks) { if (id === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    document.title = `SELARAS 3.3 — ${VIEWS.find((x) => x.id === v)!.label}`;
+    if (v !== 'peta') stop();
+    listeners.forEach((fn) => fn(v));
+  });
 
   return {
-    cesiumHost, setAssets, rob, exposure,
-    gsw: { structBox, drawBtn, exportBtn, hint: gswHint, indBox: gswInd },
+    cesiumHost, mapWrap, setAssets, rob, exposure,
+    gsw: { structBox, drawBtn, exportBtn, uploadInput, wallsToggle, hint: gswHint, indBox: gswInd },
     profile: { btn: profBtn, hint: profHint, drawer, canvas: profCanvas, datumSelect, datumNote, info: profInfo, closeBtn: profClose },
+    views: viewEls,
+    gauge: gaugeApi, timeline: timelineApi, inspector: { box: inspBox },
+    layers: {
+      vel: velToggle, demsrc: demToggle, legendHost: layerLegendHost,
+      reveal(id) { layerRows.get(id)!.row.hidden = false; },
+    },
+    zoom: { in: zIn, out: zOut, home: zHome },
+    openUpload: () => uploadInput.click(),
+    onView: (fn) => { listeners.push(fn); fn(current); },
+    currentView: () => current,
   };
 }

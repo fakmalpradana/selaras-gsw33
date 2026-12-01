@@ -4,9 +4,10 @@ import { Cartesian3, Color, PointPrimitiveCollection, type Viewer } from 'cesium
 import { AOI } from '../../core/aoi';
 import type { Assets } from '../../core/loader';
 import type { ExposurePanel } from '../../ui/layout';
+import { themeColors } from '../../ui/theme';
 import {
   cellCentreLonLat, classifyBuildings, depthClassOf, exposedPopulation, parseBuildingsAttrs, parseBuildingsIndex,
-  type BuildingsData, type BuildingsResult,
+  type BuildingsAttrs, type BuildingsData, type BuildingsResult,
 } from './logic';
 
 export interface ExposureController {
@@ -14,25 +15,31 @@ export interface ExposureController {
   cells: Uint32Array | null;
   /** Feed a finished flood run (same depth raster the map layer shows). */
   update(depth: Int16Array, res: BuildingsResult | undefined, compare?: boolean): void;
+  /** Parsed buildings_index (cell, pop_share, kel) and sidecar attributes; null when unavailable. */
+  data: BuildingsData | null;
+  attrs: BuildingsAttrs | null;
+  /** Redraw the points with the active theme's colours. */
+  refreshTheme(): void;
 }
 
-// Presentation colours for the three §5 classes (distinct from the blue flood raster so points stay visible).
-const CLASS_COLORS = [Color.fromCssColorString('#ffd54a'), Color.fromCssColorString('#ff8c1a'), Color.fromCssColorString('#e5322d')];
+// Presentation colours for the three §5 classes: theme tokens --bld-1..3 (distinct from the blue flood raster so points stay visible).
+const classColors = (): Color[] => themeColors().bld.map((c) => Color.fromCssColorString(c || '#ffffff'));
 const nf0 = (v: number) => Math.round(v).toLocaleString('id-ID');
 
 export function initExposure(viewer: Viewer, panel: ExposurePanel, assets: Assets, W: number, H: number): ExposureController {
-  const none: ExposureController = { cells: null, update: () => undefined };
+  const none: ExposureController = { cells: null, update: () => undefined, data: null, attrs: null, refreshTheme: () => undefined };
   const ba = assets.buildings;
   if (!ba) { panel.setNote('Data bangunan (buildings_index) tidak tersedia; modul keterpaparan nonaktif.'); panel.toggle.disabled = true; return none; }
 
   let b: BuildingsData;
+  let attrs: BuildingsAttrs | null = null;
   try {
     b = parseBuildingsIndex(ba.indexBuf, ba.index.count);
     // Sidecar attrs (z0_cm, v_mm, area_m2, height_dm) are parsed per the header layout; the depth class itself uses the
     // worker's grid depth at the centroid cell (METHODS §5), so attrs are only kept for debug/inspection.
     if (ba.attrsBuf && ba.index.attrs_sidecar) {
-      const a = parseBuildingsAttrs(ba.attrsBuf, ba.index.attrs_sidecar.fields, ba.index.count);
-      (window as any).__buildingsAttrs = a;
+      attrs = parseBuildingsAttrs(ba.attrsBuf, ba.index.attrs_sidecar.fields, ba.index.count);
+      (window as any).__buildingsAttrs = attrs;
     }
   } catch (e) {
     panel.setNote(`Data bangunan tidak valid: ${e instanceof Error ? e.message : String(e)}`); panel.toggle.disabled = true; return none;
@@ -55,11 +62,13 @@ export function initExposure(viewer: Viewer, panel: ExposurePanel, assets: Asset
       return;
     }
     const { depth, res } = last;
+    const colors = classColors();
+    const outline = Color.fromCssColorString(themeColors().surface0 || '#ffffff');
     for (let j = 0; j < res.wetIdx.length; j++) {
       const i = res.wetIdx[j];
       const c = b.cell[i];
       const [lon, lat] = cellCentreLonLat(c, AOI, W, H);
-      points.add({ position: Cartesian3.fromDegrees(lon, lat, 0), pixelSize: 3, color: CLASS_COLORS[depthClassOf(depth[c])] });
+      points.add({ position: Cartesian3.fromDegrees(lon, lat, 0), pixelSize: 4, color: colors[depthClassOf(depth[c])], outlineColor: outline, outlineWidth: 1 });
     }
     const drawn = points.length;
     const diff = drawn - res.counts.total;
@@ -74,7 +83,8 @@ export function initExposure(viewer: Viewer, panel: ExposurePanel, assets: Asset
   panel.toggle.addEventListener('change', redraw);
 
   return {
-    cells: b.cell,
+    cells: b.cell, data: b, attrs,
+    refreshTheme: redraw,
     update(depth, res, compare) {
       ++seq;
       panel.setCompare(!!compare);

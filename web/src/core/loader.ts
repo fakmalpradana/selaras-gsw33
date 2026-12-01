@@ -61,7 +61,7 @@ export interface BuildingsAssets {
   index: { count: number; status: Status; source: string; attrs_sidecar?: { fields: Array<{ name: string; dtype: string; nodata?: number }> } };
   indexBuf: ArrayBuffer;
   attrsBuf: ArrayBuffer | null;
-  kel: Array<{ kel_id: number; name: string; aoi_area_frac: number }>;
+  kel: Array<{ kel_id: number; name: string; kecamatan: string; kota: string; aoi_area_frac: number }>;
 }
 
 export const GRID_NAMES = ['dem', 'vel', 'vel_sigma', 'sea'] as const;

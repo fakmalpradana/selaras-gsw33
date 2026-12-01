@@ -1,22 +1,25 @@
-.mt-btn { margin-left: 6px; padding: 1px 8px; font-size: 11px; border: 1px solid #5b7fa6; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
-.mt-btn:hover { background: rgba(91,127,166,.25); }
+/* Metode drawer + icon buttons. Colours come from the theme tokens in ui/style.css (Siang / Malam). */
+.mt-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; margin: -7px 0 -7px 2px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 0; line-height: 0; cursor: pointer; vertical-align: middle; }
+.mt-btn::before { content: 'i'; display: block; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; font: italic 700 11px/15px Georgia, 'Times New Roman', serif; text-align: center; }
+.mt-btn:hover { color: var(--accent); background: var(--accent-soft); }
 .mt-overlay { position: fixed; inset: 0; z-index: 10000; }
 .mt-overlay[hidden] { display: none; }
-.mt-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
-.mt-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; background: #101a26; color: #e6edf5; padding: 16px 20px; box-shadow: -4px 0 16px rgba(0,0,0,.5); font-size: 14px; line-height: 1.5; }
-.mt-full .mt-drawer { width: min(960px, 100%); left: 0; margin: 0 auto; }
-.mt-drawer header { text-align: right; position: sticky; top: 0; }
-.mt-close { background: #1c2b3d; color: inherit; border: 1px solid #5b7fa6; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.mt-backdrop { position: absolute; inset: 0; background: rgba(8, 16, 26, .5); }
+.mt-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; background: var(--s0); color: var(--ink); padding: 16px 20px; border-left: 1px solid var(--rule); font-size: 14px; line-height: 1.5; }
+.mt-full .mt-drawer { width: min(960px, 100%); left: 0; margin: 0 auto; border-left: 0; border-inline: 1px solid var(--rule); }
+.mt-drawer header { text-align: right; position: sticky; top: 0; padding-bottom: 6px; background: var(--s0); }
+.mt-close { min-height: 36px; background: transparent; color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 0 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.mt-close:hover { background: var(--s1); }
 .mt-section { margin-bottom: 32px; }
-.mt-section h2 { font-size: 18px; margin: 8px 0; }
-.mt-section h3 { font-size: 14px; margin: 16px 0 4px; color: #9fb8d4; }
+.mt-section h2 { font-size: 20px; margin: 8px 0; }
+.mt-section h3 { font-size: 14px; margin: 16px 0 4px; color: var(--muted); }
 .mt-eq { overflow-x: auto; }
+.mt-eq .katex { color: var(--ink); }
 .mt-params { width: 100%; border-collapse: collapse; font-size: 12px; }
-.mt-params th, .mt-params td { border: 1px solid #2c3e54; padding: 4px 6px; vertical-align: top; text-align: left; }
-.mt-src { color: #9fb8d4; font-size: 11px; }
-.mt-drawer code { background: #1c2b3d; padding: 0 3px; border-radius: 3px; }
-.mt-drawer a { color: #7fb5ff; word-break: break-all; }
+.mt-params th, .mt-params td { border: 1px solid var(--rule); padding: 4px 6px; vertical-align: top; text-align: left; }
+.mt-params th { background: var(--s1); }
+.mt-src { color: var(--muted); font-size: 12px; }
+.mt-drawer code { background: var(--s1); padding: 0 3px; border-radius: 3px; }
+.mt-drawer a { color: var(--accent); word-break: break-all; }
 .mt-refs { padding-left: 18px; font-size: 12px; }
-.mt-nodoi { color: #e0b050; }
-
-label > .mt-btn, .field > .mt-btn { align-self: flex-start; width: auto; }
+.mt-nodoi { color: var(--oker); }

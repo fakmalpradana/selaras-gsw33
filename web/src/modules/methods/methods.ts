@@ -80,8 +80,10 @@ export function ensureMethodsButton(el: ButtonHost): boolean {
   const b = el.ownerDocument.createElement('button');
   b.type = 'button';
   b.className = 'mt-btn';
-  b.textContent = 'Metode';
-  b.setAttribute('aria-label', 'Metode: ' + id);
+  b.textContent = 'Metode'; // visually replaced by an icon in CSS; the accessible name is the aria-label below
+  const title = data?.sections.find((s) => s.id === id)?.title ?? id;
+  b.setAttribute('aria-label', 'Metode: ' + title);
+  b.title = 'Metode: ' + title;
   b.addEventListener('click', (e: Event) => { e.stopPropagation(); openMethods(id); });
   el.appendChild(b);
   return true;

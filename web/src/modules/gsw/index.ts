@@ -10,9 +10,11 @@ import type { Assets } from '../../core/loader';
 import { addStructure, removeStructure, setStructure, store, emptyStructure, type AppState, type StructureState } from '../../state';
 import type { GswPanel } from '../../ui/layout';
 import { createBadge } from '../../ui/badges';
+import { mapMode } from '../../ui/mode';
+import { themeColors } from '../../ui/theme';
 import { composeWL, type SlrJson } from '../rob/logic';
 import {
-  incompleteReason, nextSegmentId, rasterizePolyline, segmentIndicator, settlementDefault, toParams, toStructuresGeoJSON,
+  incompleteReason, nextSegmentId, validateStructureUpload, rasterizePolyline, segmentIndicator, settlementDefault, toParams, toStructuresGeoJSON,
   wallPhase, type LonLat, type Segment, type WallPhase,
 } from './logic';
 import { registry } from './registry';
@@ -41,14 +43,18 @@ function nullableNum(label: string, step: string, methods: string, on: (v: numbe
   return { root, input };
 }
 
-const PHASE_COLOR: Record<WallPhase, Color> = {
-  ok: Color.fromCssColorString('#2ecc71').withAlpha(0.65),
-  overtopped: Color.fromCssColorString('#e5322d').withAlpha(0.75),
-  planned: Color.fromCssColorString('#9aa7b4').withAlpha(0.12), // t < e_k: not built yet
-  incomplete: Color.fromCssColorString('#9aa7b4').withAlpha(0.12),
-};
+/** Wall / line colours from the active theme: ok = --ok, overtopped = --danger (the only red on screen), unbuilt = muted. */
+function phaseColor(phase: WallPhase): Color {
+  const c = themeColors();
+  switch (phase) {
+    case 'ok': return Color.fromCssColorString(c.ok).withAlpha(0.7);
+    case 'overtopped': return Color.fromCssColorString(c.danger).withAlpha(0.8);
+    default: return Color.fromCssColorString(c.muted).withAlpha(0.15); // planned (t < e_k) / incomplete
+  }
+}
 
-export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
+export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refreshTheme(): void } {
+  const noop = { refreshTheme() { /* no module */ } };
   const dem = assets.grids.dem;
   const vel = assets.grids.vel;
   const tide = assets.tide as { levels_m: Record<string, number> } | undefined;
@@ -56,7 +62,7 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
   if (!dem) {
     panel.drawBtn.disabled = true;
     panel.hint.textContent = 'DEM tidak termuat; modul GSW nonaktif.';
-    return;
+    return noop;
   }
   const { width: W, height: H, cell_m } = dem.header;
   const velData = (vel?.data as Int16Array | undefined) ?? new Int16Array(W * H).fill(-32768);
@@ -97,8 +103,8 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
     e = viewer.entities.add({
       id: `gsw-${seg.id}`,
       name: `Ruas ${seg.id}`,
-      polyline: { positions, width: 3, material: Color.ORANGE },
-      wall: { positions, maximumHeights: seg.coords.map(() => 0), minimumHeights: seg.coords.map(() => 0), material: PHASE_COLOR.planned, show: false },
+      polyline: { positions, width: 3, material: Color.fromCssColorString(themeColors().accent) },
+      wall: { positions, maximumHeights: seg.coords.map(() => 0), minimumHeights: seg.coords.map(() => 0), material: phaseColor('planned'), show: false },
     });
     entities.set(seg.id, e);
     return e;
@@ -114,7 +120,7 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
       const e = ensureEntity(seg);
       const st = s.structures[seg.id];
       if (!st) { e.show = false; continue; }
-      e.show = true;
+      e.show = panel.wallsToggle.checked;
       const params = toParams(st, seg.cells, velData);
       const phase = wl ? wallPhase(st, params, s.year, wl(s.year)) : params ? 'ok' : 'incomplete';
       // Height C_k(t) (m MSL, drawn on an ellipsoid scene: no terrain offset). Before e_k: crest0 as built, transparent.
@@ -125,11 +131,10 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
         wall.show = true as never;
         wall.maximumHeights = seg.coords.map(() => h) as never;
         wall.minimumHeights = seg.coords.map(() => 0) as never;
-        wall.material = PHASE_COLOR[phase] as never;
+        wall.material = phaseColor(phase) as never;
       }
-      e.polyline!.material = (phase === 'ok' ? Color.fromCssColorString('#2ecc71')
-        : phase === 'overtopped' ? Color.fromCssColorString('#e5322d')
-        : new PolylineDashMaterialProperty({ color: Color.ORANGE })) as never;
+      e.polyline!.material = (phase === 'ok' || phase === 'overtopped' ? phaseColor(phase).withAlpha(1)
+        : new PolylineDashMaterialProperty({ color: Color.fromCssColorString(themeColors().accent) })) as never;
     }
   }
 
@@ -246,7 +251,7 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
   const inAoi = (p: LonLat): boolean => p[0] >= AOI.west && p[0] <= AOI.east && p[1] >= AOI.south && p[1] <= AOI.north;
 
   function stopDraw(): void {
-    drawing = false; pts = []; cursor = null; lastPx = null;
+    drawing = false; pts = []; cursor = null; lastPx = null; mapMode.set('draw', false);
     handler?.destroy(); handler = null;
     window.removeEventListener('keydown', onKey);
     if (preview) { viewer.entities.remove(preview); preview = null; }
@@ -268,7 +273,7 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
     if (e.key === 'Escape') { stopDraw(); panel.hint.textContent = 'Gambar dibatalkan.'; }
   }
   function startDraw(): void {
-    drawing = true; pts = [];
+    drawing = true; pts = []; mapMode.set('draw', true);
     panel.drawBtn.textContent = 'Batal gambar';
     panel.hint.textContent = 'Klik titik pertama di dalam AOI. Klik ganda = selesai, Esc = batal.';
     viewer.canvas.style.cursor = 'crosshair';
@@ -317,6 +322,38 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
       : `Diunduh ${gj.features.length} ruas (lolos skema kontrak; status Sintetis).`;
   });
 
+  // ---- import structures.geojson (same contract as the exported file) ----
+  panel.uploadInput.addEventListener('change', async () => {
+    const file = panel.uploadInput.files?.[0];
+    if (!file) return;
+    try {
+      const obj = JSON.parse(await file.text());
+      const errs = validate('structures', obj);
+      if (errs.length) { panel.hint.textContent = `Berkas ditolak, tidak sesuai kontrak structures: ${errs[0]}`; return; }
+      const bad = validateStructureUpload(obj, AOI, [...Object.keys(store.get().structures), ...registry.all().map((x) => x.id)]);
+      if (bad) { panel.hint.textContent = `Berkas ditolak: ${bad}`; return; }
+      let n = 0;
+      for (const ft of obj.features) {
+        const p = ft.properties;
+        const coords = ft.geometry.coordinates as LonLat[];
+        const cells = rasterize(coords);
+        if (!cells.length) continue;
+        registry.set({ id: p.id, kind: p.kind, segment: p.segment, status: p.status, coords, widthM: p.width_m, drawn: false, cells });
+        addStructure(p.id, {
+          active: true, crest0_m: p.crest0_m ?? null, start_year: p.start_year ?? null, end_year: p.end_year ?? null,
+          settlement: p.settlement ?? 'local', dH: p.raise_m ?? null, t_r: p.raise_year ?? null,
+        });
+        n++;
+      }
+      panel.hint.textContent = n ? `${n} ruas dimuat dari ${file.name}. Status mengikuti berkas.` : 'Tidak ada ruas di dalam grid AOI; tidak ada yang dimuat.';
+    } catch {
+      panel.hint.textContent = 'Berkas bukan GeoJSON yang valid.';
+    } finally {
+      panel.uploadInput.value = '';
+    }
+  });
+  panel.wallsToggle.addEventListener('change', () => updateWalls());
+
   // ---- wiring ----
   const refresh = (): void => { const s = store.get(); syncCards(s); renderIndicators(s); updateWalls(); };
   store.subscribe(refresh);
@@ -325,4 +362,5 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): void {
   panel.hint.textContent = defaultHint;
   // Test/demo hook: add a segment from coordinates (no parameter values are set).
   (window as any).__gsw = { addSegment, registry };
+  return { refreshTheme: updateWalls };
 }

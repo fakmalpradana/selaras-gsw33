@@ -45,6 +45,8 @@ export function gridToLonLat(col: number, row: number, b: Bounds, W: number, H: 
  */
 export function rasterizePolyline(coords: readonly LonLat[], b: Bounds, W: number, H: number): number[] {
   const out: number[] = [];
+  // Guard: any non-finite coordinate or grid size makes the traversal ill-defined (and could loop): return nothing.
+  if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0 || coords.some((c) => !c || !Number.isFinite(c[0]) || !Number.isFinite(c[1]))) return out;
   const emit = (cx: number, cy: number): void => {
     if (cx < 0 || cy < 0 || cx >= W || cy >= H) return;
     const idx = cy * W + cx;
@@ -222,4 +224,27 @@ export function toStructuresGeoJSON(
     });
   }
   return { type: 'FeatureCollection', features };
+}
+
+/**
+ * Validate an uploaded structures FeatureCollection beyond the JSON schema: every line has >= 2 points, every
+ * coordinate is a pair of finite numbers inside the AOI bbox, ids are unique in the file and not already in use.
+ * Returns an Indonesian error message, or null when acceptable (then nothing is rejected).
+ */
+export function validateStructureUpload(fc: { features?: unknown }, b: Bounds, existingIds: Iterable<string>): string | null {
+  const feats = Array.isArray(fc.features) ? fc.features as any[] : [];
+  if (!feats.length) return 'Berkas tidak berisi ruas.';
+  const used = new Set(existingIds);
+  for (const ft of feats) {
+    const id = ft?.properties?.id;
+    const coords = ft?.geometry?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) return `Ruas ${id ?? '?'}: garis butuh minimal 2 titik.`;
+    for (const c of coords) {
+      if (!Array.isArray(c) || c.length < 2 || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return `Ruas ${id ?? '?'}: ada koordinat yang bukan pasangan angka terhingga.`;
+      if (c[0] < b.west || c[0] > b.east || c[1] < b.south || c[1] > b.north) return `Ruas ${id ?? '?'}: koordinat di luar wilayah studi (AOI).`;
+    }
+    if (used.has(id)) return `ID ruas ${id} sudah dipakai; ubah ID di berkas atau hapus ruas yang ada. Tidak ada ruas yang dimuat.`;
+    used.add(id);
+  }
+  return null;
 }
