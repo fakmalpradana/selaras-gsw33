@@ -29,7 +29,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 /** Number input whose cleared value is stored as null, never 0. */
-function nullableNum(label: string, step: string, methods: string, on: (v: number | null) => void): { root: HTMLElement; input: HTMLInputElement } {
+function nullableNum(label: string, step: string, methods: string, on: (v: number | null) => void, note?: string): { root: HTMLElement; input: HTMLInputElement } {
   const input = el('input');
   input.type = 'number'; input.step = step;
   input.addEventListener('change', () => {
@@ -40,6 +40,7 @@ function nullableNum(label: string, step: string, methods: string, on: (v: numbe
   const root = el('label', 'field');
   root.dataset.methods = methods;
   root.append(el('span', 'field-label', label), input);
+  if (note) root.append(el('p', 'field-note', note));
   return { root, input };
 }
 
@@ -148,7 +149,8 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refr
     const head = el('div', 'struct-head');
     const cb = el('input'); cb.type = 'checkbox';
     cb.addEventListener('change', () => setStructure(seg.id, { active: cb.checked }));
-    const lab = el('label', 'check'); lab.append(cb, el('span', undefined, seg.id));
+    const lab = el('label', 'check'); const idSpan = el('span', undefined, seg.id); idSpan.title = seg.id;
+    lab.append(cb, idSpan);
     const del = el('button', 'btn small', 'Hapus');
     del.addEventListener('click', () => { removeStructure(seg.id); registry.remove(seg.id); });
     head.append(lab, createBadge(seg.status), del);
@@ -156,9 +158,9 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refr
     const crest = nullableNum('Tinggi puncak C₀ (m MSL)', '0.1', 'crest', (v) => setStructure(seg.id, { crest0_m: v }));
     const y0 = nullableNum('Tahun mulai', '1', 'crest', (v) => setStructure(seg.id, { start_year: v === null ? null : Math.round(v) }));
     const y1 = nullableNum('Tahun selesai e_k', '1', 'crest', (v) => setStructure(seg.id, { end_year: v === null ? null : Math.round(v) }));
-    const sett = nullableNum('v_s (mm/thn, negatif = turun; kosong = default)', '0.5', 'crest', (v) => setStructure(seg.id, { settlement: v === null ? 'local' : v }));
-    const dH = nullableNum('Peninggian ΔH (m, opsional)', '0.1', 'crest', (v) => setStructure(seg.id, { dH: v }));
-    const tr = nullableNum('Tahun peninggian t_r (opsional)', '1', 'crest', (v) => setStructure(seg.id, { t_r: v === null ? null : Math.round(v) }));
+    const sett = nullableNum('v_s (mm/thn)', '0.5', 'crest', (v) => setStructure(seg.id, { settlement: v === null ? 'local' : v }), 'Negatif = turun; kosong = default.');
+    const dH = nullableNum('Peninggian ΔH (m)', '0.1', 'crest', (v) => setStructure(seg.id, { dH: v }), 'Opsional.');
+    const tr = nullableNum('Tahun peninggian t_r', '1', 'crest', (v) => setStructure(seg.id, { t_r: v === null ? null : Math.round(v) }), 'Opsional.');
     const note = el('p', 'field-note');
     const settNote = el('p', 'muted small');
     root.append(head, info, crest.root, y0.root, y1.root, sett.root, settNote, dH.root, tr.root, note);

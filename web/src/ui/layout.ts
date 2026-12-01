@@ -120,10 +120,13 @@ function group(title: string, ...kids: (HTMLElement | null)[]): HTMLElement {
   return g;
 }
 
+/** Tag a panel group with the section it belongs to (used by ui/mobile.ts to regroup panels into the dock). */
+function sec(g: HTMLElement, id: 'skenario' | 'struktur' | 'lapisan' | 'titik'): HTMLElement { g.dataset.sec = id; return g; }
+
 function details(summary: string, ...kids: HTMLElement[]): HTMLDetailsElement {
   const d = el('details');
   d.append(el('summary', undefined, summary));
-  const body = el('div'); body.style.cssText = 'display:flex;flex-direction:column;gap:12px;padding-top:12px';
+  const body = el('div'); body.style.cssText = 'display:flex;flex-direction:column;gap:16px;padding-top:12px';
   body.append(...kids);
   d.append(body);
   return d;
@@ -193,26 +196,21 @@ export function buildLayout(root: HTMLElement): Layout {
   const tideSelect = select<TideLevel>([['LAT', 'LAT'], ['MLLW', 'MLLW'], ['MHWS', 'MHWS'], ['MHHW', 'MHHW'], ['HAT', 'HAT']], s0.tide, (v) => store.set({ tide: v }));
   tideSelect.dataset.ctl = 'tide';
   const connSel = select<'4' | '8'>([['4', '4 tetangga'], ['8', '8 tetangga']], String(s0.connectivity) as '4' | '8', (v) => store.set({ connectivity: v === '4' ? 4 : 8 }));
-  ctl.append(
-    group('Skenario', presetRow,
-      labelled('Kenaikan muka laut (SSP)', sspSelect, undefined, 'wl'), pctField,
-      labelled('Level pasut', tideSelect, undefined, 'wl'),
-      labelled('Tambahan muka air ekstrem η (m)', num(s0.eta, (v) => store.set({ eta: v }), 0.05), 'Parameter pengguna; nilai awal 0.', 'wl'),
-      details('Parameter lanjutan', labelled('Konektivitas genangan', connSel, undefined, 'flood'))),
-  );
-
   // -- Penurunan tanah --
   const subSelect = select<SubsidenceScenario>([['trend', 'Tren berlanjut'], ['control', 'Pengendalian air tanah'], ['stop', 'Berhenti pada tahun t_s']], s0.subsidence, (v) => store.set({ subsidence: v }));
   subSelect.dataset.ctl = 'subsidence';
   const tdField = labelled('Epoch DEM t_d (tahun)', num(s0.td, (v) => store.set({ td: v }), 1), undefined, 'zg');
   tdField.querySelector('.field-label')!.append(' ', createBadge('Sintetis'));
-  ctl.append(group('Penurunan tanah',
-    labelled('Skenario', subSelect, undefined, 'zg'),
-    details('Parameter lanjutan', tdField,
+  ctl.append(sec(group('Skenario', presetRow,
+    labelled('Kenaikan muka laut (SSP)', sspSelect, undefined, 'wl'), pctField,
+    labelled('Level pasut', tideSelect, undefined, 'wl'),
+    labelled('Tambahan muka air ekstrem η (m)', num(s0.eta, (v) => store.set({ eta: v }), 0.05), 'Parameter pengguna; nilai awal 0.', 'wl'),
+    labelled('Skenario penurunan tanah', subSelect, undefined, 'zg'),
+    details('Parameter lanjutan', labelled('Konektivitas genangan', connSel, undefined, 'flood'), tdField,
       labelled('Awal pengendalian t_p (tahun)', num(s0.t_p, (v) => store.set({ t_p: v })), undefined, 'zg'),
       labelled('Waktu paruh τ (tahun)', num(s0.tau, (v) => store.set({ tau: v }), 1, 0), undefined, 'zg'),
       labelled('Penurunan berhenti t_s (tahun)', num(s0.t_s, (v) => store.set({ t_s: v })), undefined, 'zg'),
-      el('p', 'field-note', 'Nilai awal t_d, t_p, τ dan t_s adalah isian pengguna, bukan fakta ilmiah. Ubah sesuai kebijakan yang diuji.'))));
+      el('p', 'field-note', 'Nilai awal t_d, t_p, τ dan t_s adalah isian pengguna, bukan fakta ilmiah. Ubah sesuai kebijakan yang diuji.'))), 'skenario'));
 
   // -- Struktur --
   const drawBtn = el('button', 'btn', 'Gambar ruas'); drawBtn.type = 'button';
@@ -223,12 +221,13 @@ export function buildLayout(root: HTMLElement): Layout {
   uploadBtn.addEventListener('click', () => uploadInput.click());
   const exportBtn = el('button', 'btn small', 'Unduh ruas (GeoJSON)'); exportBtn.type = 'button'; exportBtn.disabled = true;
   const gswHint = el('p', 'field-note', 'Klik titik di globe, klik ganda untuk selesai, Esc untuk batal.');
-  const structBox = el('div'); structBox.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+  const structBox = el('div'); structBox.style.cssText = 'display:flex;flex-direction:column;gap:16px';
   const cmp = el('input'); cmp.type = 'checkbox'; cmp.checked = s0.compare;
   cmp.addEventListener('change', () => store.set({ compare: cmp.checked }));
   const cmpLabel = withM('flood', el('label', 'check')); cmpLabel.append(cmp, el('span', undefined, 'Bandingkan tanpa dan dengan GSW'));
   const btnRow = withM('crest', el('div', 'btnrow')); btnRow.append(drawBtn, uploadBtn);
-  ctl.append(group('Struktur tanggul dan GSW', btnRow, uploadInput, exportBtn, gswHint, structBox, cmpLabel));
+  ctl.append(sec(group('Struktur GSW', btnRow, uploadInput, exportBtn, gswHint, structBox), 'struktur'));
+  ctl.append(sec(group('Bandingkan', cmpLabel, el('p', 'field-note', 'Geser pembagi di peta untuk membandingkan genangan tanpa dan dengan struktur GSW.')), 'skenario'));
 
   // ---- map overlays ----
   // papan duga
@@ -306,7 +305,7 @@ export function buildLayout(root: HTMLElement): Layout {
   const profBtn = el('button', 'btn btn-ghost', 'Buat profil melintang'); profBtn.type = 'button';
   const profHint = el('p', 'field-note', 'Klik tombol, lalu klik 2 titik di globe (laut ke darat).');
   const profWrap = withM('zg', el('div')); profWrap.style.cssText = 'display:flex;flex-direction:column;gap:8px'; profWrap.append(profBtn, profHint);
-  const readGrp = group('Titik yang dipilih', inspBox, profWrap);
+  const readGrp = sec(group('Titik yang dipilih', inspBox, profWrap), 'titik');
   (readGrp.firstElementChild as HTMLElement).dataset.methods = 'zg';
   insp.append(readGrp);
 
@@ -330,10 +329,11 @@ export function buildLayout(root: HTMLElement): Layout {
     mkLayer('flood', 'Genangan', floodToggle), mkLayer('buildings', 'Bangunan terdampak', buildingsToggle),
     mkLayer('vel', 'Laju turun InSAR', velToggle, true), mkLayer('demsrc', 'Sumber DEM (DTM / DEMNAS)', demToggle, true),
     mkLayer('walls', 'Ruas struktur', wallsToggle));
+  sec(layersGrp, 'lapisan');
   insp.append(layersGrp);
 
   // exposure counts
-  const expWrap = el('section', 'grp'); expWrap.dataset.methods = 'exposure';
+  const expWrap = el('section', 'grp'); expWrap.dataset.methods = 'exposure'; expWrap.dataset.sec = 'titik';
   const expTitle = el('h2', undefined, `Bangunan tergenang, ${s0.year}`);
   const expCmp = el('span');
   const expGrid = el('div', 'cntgrid');
@@ -365,7 +365,7 @@ export function buildLayout(root: HTMLElement): Layout {
   // freeboard per segment + technical details
   const gswInd = el('div'); gswInd.dataset.methods = 'crest'; gswInd.style.cssText = 'display:flex;flex-direction:column;gap:10px';
   gswInd.append(el('p', 'field-note', 'Belum ada ruas aktif.'));
-  insp.append(group('Freeboard ruas', gswInd));
+  insp.append(sec(group('Freeboard ruas', gswInd), 'struktur'));
 
   const ind = el('dl', 'dl');
   const robDd: Record<string, HTMLElement> = {};
@@ -393,7 +393,7 @@ export function buildLayout(root: HTMLElement): Layout {
   const debug = el('pre', 'debug');
   const techDetails = details('Rincian teknis dan status layer', ind, zgNote, valNote, limNote, badgeKey, el('h3', 'small', 'Status layer'), layerList,
     el('h3', 'small', 'Berkas data'), missing, el('h3', 'small', 'Keadaan (debug)'), debug);
-  const techGrp = el('section', 'grp'); techGrp.append(techDetails);
+  const techGrp = sec(el('section', 'grp'), 'titik'); techGrp.append(techDetails);
   insp.append(techGrp);
 
   const rob: RobPanel = {
@@ -456,17 +456,48 @@ export function buildLayout(root: HTMLElement): Layout {
   const tlMain = el('div', 'tl-main'); tlMain.append(slider, ticksRow);
   bottom.append(play, tlMain);
   slider.addEventListener('input', () => setYear(Number(slider.value)));
-  let timer: number | undefined;
-  const stop = (): void => { if (timer !== undefined) { clearInterval(timer); timer = undefined; } play.setAttribute('aria-pressed', 'false'); };
+  // Playback: chained steps. Next year starts only after the flood layer of the current year is shown
+  // (rob emits 'selaras:flood-shown') and at least STEP_MS passed; FALLBACK_MS guards a missing event.
+  const STEP_MS = 250, FALLBACK_MS = 2500;
+  let playing = false;
+  let playTimer: number | undefined;
+  let onShown: ((e: Event) => void) | null = null;
+  const stop = (): void => {
+    playing = false;
+    window.clearTimeout(playTimer); playTimer = undefined;
+    if (onShown) { window.removeEventListener('selaras:flood-shown', onShown); onShown = null; }
+    play.setAttribute('aria-pressed', 'false');
+  };
+  const playStep = (): void => {
+    if (!playing) return;
+    const y = store.get().year;
+    if (y >= YEAR_MAX) { stop(); return; }
+    const target = y + 1, t0 = performance.now();
+    let shown = false, minElapsed = false;
+    const next = (): void => {
+      if (!shown || !minElapsed) return;
+      if (onShown) { window.removeEventListener('selaras:flood-shown', onShown); onShown = null; }
+      window.clearTimeout(playTimer);
+      playStep();
+    };
+    onShown = (e: Event): void => {
+      if ((e as CustomEvent<{ year: number }>).detail?.year !== target) return;
+      shown = true; next();
+    };
+    window.addEventListener('selaras:flood-shown', onShown);
+    setYear(target);
+    playTimer = window.setTimeout(() => { // floor: step time; also fallback if the event never comes
+      minElapsed = true;
+      if (shown) { next(); return; }
+      playTimer = window.setTimeout(() => { shown = true; next(); }, Math.max(0, FALLBACK_MS - (performance.now() - t0)));
+    }, STEP_MS);
+  };
   play.addEventListener('click', () => {
-    if (timer !== undefined) { stop(); return; }
+    if (playing) { stop(); return; }
     if (store.get().year >= YEAR_MAX) setYear(YEAR_MIN);
+    playing = true;
     play.setAttribute('aria-pressed', 'true');
-    timer = window.setInterval(() => {
-      const y = store.get().year;
-      if (y >= YEAR_MAX) { stop(); return; }
-      setYear(y + 1);
-    }, 250);
+    playStep();
   });
   const timelineApi = {
     setOvertopYear(y: number | null): void {

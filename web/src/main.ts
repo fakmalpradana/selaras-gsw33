@@ -19,6 +19,7 @@ import { initSummary } from './modules/summary';
 import { initData } from './modules/data';
 import { analysis } from './modules/analysis';
 import { initAbout } from './ui/about';
+import { initMobile } from './ui/mobile';
 import { initMethods, initMethodsRoutes, attachMethodsButtons, type MethodsData } from './modules/methods';
 
 Ion.defaultAccessToken = ''; // no Ion: CARTO raster basemap, no terrain until T01
@@ -52,6 +53,7 @@ const flyTo = (dest: Cartesian3 | Rectangle): void => { viewer.camera.flyTo({ de
 layout.zoom.in.addEventListener('click', () => viewer.camera.zoomIn(viewer.camera.positionCartographic.height * 0.4));
 layout.zoom.out.addEventListener('click', () => viewer.camera.zoomOut(viewer.camera.positionCartographic.height * 0.6));
 layout.zoom.home.addEventListener('click', () => flyTo(aoiRect));
+initMobile(layout, viewer); // phone bottom sheet / tablet side panel; also keeps the Cesium canvas sized
 (window as any).viewer = viewer;
 (window as any).__analysis = analysis;
 store.set({ year: 2050 }); // opening year: same as the approved design (the timeline still spans 2026–2100)

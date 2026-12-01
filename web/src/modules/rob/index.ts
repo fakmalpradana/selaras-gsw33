@@ -15,6 +15,7 @@ import { mapResults } from './results';
 import { computeIndicators, defaultTideLevel, depthToRgba, makeParamsFor, paletteFromHex, type SlrJson } from './logic';
 
 const DEBOUNCE_MS = 80;
+const SWAP_TIMEOUT_MS = 500;
 
 /** One imagery layer slot for a depth raster; the previous layer is removed only after the new one is added. */
 class DepthLayer {
@@ -22,7 +23,11 @@ class DepthLayer {
   private cctx: CanvasRenderingContext2D;
   private img: ImageData;
   private layer: ImageryLayer | null = null;
+  private pending: ImageryLayer | null = null; // incoming layer, kept hidden-behind-old until drawn
+  private cancelWait: (() => void) | null = null;
   private seq = 0;
+  private inflight = 0; // show() calls currently running
+  private recolorQueued = false; // a theme change arrived while a show was in flight
   private last: { depth: Int16Array; split: SplitDirection } | null = null;
   visible = true;
   constructor(private viewer: Viewer, private rect: Rectangle, W: number, H: number) {
@@ -30,28 +35,70 @@ class DepthLayer {
     this.cctx = this.canvas.getContext('2d')!;
     this.img = this.cctx.createImageData(W, H);
   }
-  async show(depth: Int16Array, split: SplitDirection): Promise<void> {
+  /** Resolves true once this call's raster is drawn and swapped in; false when superseded by a newer show()/clear(). */
+  async show(depth: Int16Array, split: SplitDirection): Promise<boolean> {
+    this.inflight++;
+    try { return await this.showInner(depth, split); }
+    finally {
+      this.inflight--;
+      if (this.inflight === 0 && this.recolorQueued) {
+        this.recolorQueued = false;
+        if (this.last) void this.show(this.last.depth, this.last.split).catch(() => {});
+      }
+    }
+  }
+  private async showInner(depth: Int16Array, split: SplitDirection): Promise<boolean> {
     this.last = { depth, split };
     depthToRgba(depth, this.img.data, paletteFromHex(themeColors().depth)); // Siang / Malam ramp from the CSS tokens
     this.cctx.putImageData(this.img, 0, 0);
     const seq = ++this.seq;
-    const blob = await new Promise<Blob | null>((r) => this.canvas.toBlob(r, 'image/png'));
-    if (!blob || seq !== this.seq) return;
-    const url = URL.createObjectURL(blob);
+    // toDataURL is synchronous and ~100x faster than toBlob here (toBlob queues behind rendering); no object URL to revoke.
+    const url = this.canvas.toDataURL('image/png');
     const prov = await SingleTileImageryProvider.fromUrl(url, { rectangle: this.rect });
-    if (seq !== this.seq) { URL.revokeObjectURL(url); return; }
+    if (seq !== this.seq) return false;
+    this.dropPending(); // at most 2 flood layers: the visible one + this incoming one
+    const layers = this.viewer.imageryLayers;
+    const next = layers.addImageryProvider(prov);
+    next.splitDirection = split;
+    next.show = this.visible;
+    this.pending = next;
+    await this.whenDrawn();
+    if (this.pending !== next) return false; // superseded while waiting; dropPending already removed it
     const old = this.layer;
-    this.layer = this.viewer.imageryLayers.addImageryProvider(prov);
-    this.layer.splitDirection = split;
-    this.layer.show = this.visible;
-    if (old) this.viewer.imageryLayers.remove(old, true);
+    this.layer = next;
+    this.pending = null;
+    if (old) layers.remove(old, true);
+    return true;
+  }
+  /** Wait for >= 2 rendered frames with the globe settled; fall back after SWAP_TIMEOUT_MS. */
+  private whenDrawn(): Promise<void> {
+    return new Promise((resolve) => {
+      const scene = this.viewer.scene;
+      let frames = 0;
+      const finish = (): void => { scene.postRender.removeEventListener(onFrame); window.clearTimeout(tm); this.cancelWait = null; resolve(); };
+      const onFrame = (): void => { if (++frames >= 2 && scene.globe.tilesLoaded) finish(); };
+      const tm = window.setTimeout(finish, SWAP_TIMEOUT_MS);
+      this.cancelWait?.(); // resolves a previous waiter (its pending layer is already dropped)
+      this.cancelWait = finish;
+      scene.postRender.addEventListener(onFrame);
+    });
+  }
+  private dropPending(): void {
+    if (this.pending) { this.viewer.imageryLayers.remove(this.pending, true); this.pending = null; }
+    this.cancelWait?.();
   }
   /** Re-render the last raster (theme change). */
-  recolor(): void { if (this.last) void this.show(this.last.depth, this.last.split); }
-  setVisible(v: boolean): void { this.visible = v; if (this.layer) this.layer.show = v; }
+  recolor(): void {
+    if (!this.last) return;
+    if (this.inflight > 0) { this.recolorQueued = true; return; } // never cancel an in-flight layer; re-run after it is drawn
+    void this.show(this.last.depth, this.last.split).catch(() => {});
+  }
+  setVisible(v: boolean): void { this.visible = v; if (this.layer) this.layer.show = v; if (this.pending) this.pending.show = v; }
   clear(): void {
     this.seq++;
     this.last = null;
+    this.recolorQueued = false;
+    this.dropPending();
     if (this.layer) { this.viewer.imageryLayers.remove(this.layer, true); this.layer = null; }
   }
 }
@@ -137,8 +184,10 @@ export function initRob(viewer: Viewer, panel: RobPanel, assets: Assets, exposur
     });
     exposure?.update(r.depth, r.buildings, s.compare);
     divider.show(s.compare);
-    void mainLayer.show(r.depth, s.compare ? SplitDirection.RIGHT : SplitDirection.NONE);
-    if (rb) void baseLayer.show(rb.depth, SplitDirection.LEFT); else baseLayer.clear();
+    const shown = [mainLayer.show(r.depth, s.compare ? SplitDirection.RIGHT : SplitDirection.NONE)];
+    if (rb) shown.push(baseLayer.show(rb.depth, SplitDirection.LEFT)); else baseLayer.clear();
+    // Playback hook (ui/layout timeline): announce the year once its flood layer is on screen.
+    void Promise.all(shown).then((ok) => { if (my === latest && ok.every(Boolean)) window.dispatchEvent(new CustomEvent('selaras:flood-shown', { detail: { year: s.year } })); }).catch(() => {});
     mapResults.set({ year: s.year, wlM: p.wlM, g: p.g, depth: r.depth, wetAreaHa: r.stats.wetAreaHa, baseAreaHa: rb ? rb.stats.wetAreaHa : null, compare: s.compare, buildings: r.buildings });
     (window as any).__robLast = { year: s.year, stats: r.stats, wlM: p.wlM, baseStats: rb?.stats ?? null, compare: s.compare };
   }

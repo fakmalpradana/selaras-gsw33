@@ -1,7 +1,7 @@
 /* Metode drawer + icon buttons. Colours come from the theme tokens in ui/style.css (Siang / Malam). */
 .mt-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; margin: -7px 0 -7px 2px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 0; line-height: 0; cursor: pointer; vertical-align: middle; }
 .mt-btn::before { content: 'i'; display: block; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; font: italic 700 11px/15px Georgia, 'Times New Roman', serif; text-align: center; }
-.mt-btn:hover { color: var(--accent); background: var(--accent-soft); }
+@media (hover: hover) { .mt-btn:hover { color: var(--accent); background: var(--accent-soft); } }
 .mt-overlay { position: fixed; inset: 0; z-index: 10000; }
 .mt-overlay[hidden] { display: none; }
 .mt-backdrop { position: absolute; inset: 0; background: rgba(8, 16, 26, .5); }
