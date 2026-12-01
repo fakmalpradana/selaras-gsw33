@@ -6,6 +6,13 @@ import { BADGE_CLASS, BADGE_HINT, type BadgeStatus } from './badges';
 export const BANNER_TEXT = 'Prototipe — DEM Sintetis, bukan untuk keputusan';
 export const CORE_QUESTION = 'Dengan tinggi dan jadwal pembangunan tertentu, sampai tahun berapa GSW 3.3 melindungi Cilincing–Marunda, dan siapa yang tetap tergenang?';
 
+export const COPYRIGHT = 'Copyright © GeoAIT';
+export const AUTHORS = [
+  'Ir. Ruli Andaru, S.T, M.Eng, Ph.D, IPU',
+  'Fairuz Akmal Pradana, S.T',
+  'Hyatma Adikara Ajrin, S.T',
+];
+
 const none = '<span class="mt-nodoi">tidak tercatat</span>';
 const cell = (v: unknown): string => (v === null || v === undefined || v === '' ? none : escapeHtml(String(v)));
 
@@ -45,6 +52,8 @@ export function renderAbout(datasets: DatasetEntry[] | undefined): string {
     '</ul>' +
     '<h3>Sumber data</h3>' + table +
     `<p class="muted small">${escapeHtml(bldCredit(datasets))}</p>` +
+    '<h3>Disusun oleh</h3><ol>' + AUTHORS.map((a) => `<li>${escapeHtml(a)}</li>`).join('') + '</ol>' +
+    `<p class="muted small">${escapeHtml(COPYRIGHT)}</p>` +
     '<h3>Selengkapnya</h3>' +
     '<p><a href="#/metode">Metode (persamaan, parameter, referensi)</a> · <a href="#/keterbatasan">Keterbatasan</a></p></section>';
 }
