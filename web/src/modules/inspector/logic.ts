@@ -1,7 +1,8 @@
 // Pure logic for the map inspector: what lives at one grid cell at year t (METHODS §2: Z_g = Z_g(t_d) + v g(t)).
 import { NODATA } from '../../core/hydro';
 import { zgCm } from '../../core/projections';
-import { lonLatToGrid, type Bounds, type LonLat } from '../gsw/logic';
+import { lonLatToGrid, type GridRef } from '../../core/geo';
+import type { LonLat } from '../gsw/logic';
 
 export interface CellGrids { dem: Int16Array; vel: Int16Array; sea: Uint8Array; demSource?: Uint8Array }
 
@@ -18,13 +19,14 @@ export interface CellReadout {
   /** v in mm/yr (negative = sinking); null = nodata. */
   velMmYr: number | null;
   velNodata: boolean;
-  /** dem_source.bin code: 1 DTM, 2 DEMNAS, 0 none; null = layer not loaded. */
+  /** dem_source.bin code: 1 DTM, 0 none (code 2 = DEMNAS is no longer produced); null = layer not loaded. */
   demSource: 0 | 1 | 2 | null;
 }
 
 /** Cell under a lon/lat. `depth` is the depth raster of the run for the SAME year and g = g(t) of that run. */
-export function readCell(p: LonLat, b: Bounds, W: number, H: number, grids: CellGrids, g: number, depth: Int16Array | null): CellReadout {
-  const [fx, fy] = lonLatToGrid(p, b, W, H);
+export function readCell(p: LonLat, grid: GridRef, grids: CellGrids, g: number, depth: Int16Array | null): CellReadout {
+  const W = grid.width, H = grid.height;
+  const [fx, fy] = lonLatToGrid(p, grid);
   const col = Math.floor(fx), row = Math.floor(fy);
   const base: CellReadout = { inGrid: false, lon: p[0], lat: p[1], col, row, idx: -1, sea: false, zgM: null, depthCm: null, velMmYr: null, velNodata: false, demSource: null };
   if (!(col >= 0 && row >= 0 && col < W && row < H)) return base;
@@ -45,7 +47,6 @@ export function readCell(p: LonLat, b: Bounds, W: number, H: number, grids: Cell
 export function demSourceLabel(code: 0 | 1 | 2 | null): string {
   switch (code) {
     case 1: return 'DTM 1,5 m (DKI)';
-    case 2: return 'DEMNAS';
     case 0: return 'tidak ada data';
     default: return 'tidak tercatat';
   }

@@ -1,7 +1,7 @@
 // Pure logic for the Data view: kelurahan table rows, sort / filter / totals, building filter, list windowing.
 import { depthClassOf } from '../exposure/logic';
 
-export const KEL0_NAME = 'Di luar kelurahan DKI (sisi Bekasi)';
+export const KEL0_NAME = 'Di luar poligon kelurahan DKI';
 export const KEL0_KEC = 'luar DKI';
 
 export interface KelMeta { kel_id: number; name: string; kecamatan: string; kota: string; aoi_area_frac: number }
@@ -77,7 +77,8 @@ export function kelTotals(rows: readonly KelTableRow[]): KelTotals {
   return { n: rows.reduce((a, r) => a + r.n, 0), w2050: add((r) => r.w2050), w2100: add((r) => r.w2100), deep2100: add((r) => r.deep2100), pop: add((r) => r.pop) };
 }
 
-export type DepthFilter = 'all' | 'dry' | 'c0' | 'c1' | 'c2';
+/** 'wet' = affected, any class (d > 0). */
+export type DepthFilter = 'all' | 'wet' | 'dry' | 'c0' | 'c1' | 'c2';
 /** Indices of buildings matching a depth-class filter (at the depth raster of the shown year) and a kelurahan (-1 = all). */
 export function filterBuildings(cell: Uint32Array, kel: Uint16Array, depth: Int16Array | null, cls: DepthFilter, kelId: number): Uint32Array {
   const out = new Uint32Array(cell.length);
@@ -86,7 +87,7 @@ export function filterBuildings(cell: Uint32Array, kel: Uint16Array, depth: Int1
     if (kelId >= 0 && kel[i] !== kelId) continue;
     if (cls !== 'all' && depth) {
       const d = cell[i] < depth.length ? depth[cell[i]] : 0;
-      if (cls === 'dry') { if (d > 0) continue; } else {
+      if (cls === 'dry') { if (d > 0) continue; } else if (cls === 'wet') { if (d <= 0) continue; } else {
         if (d <= 0) continue;
         if (depthClassOf(d) !== (cls === 'c0' ? 0 : cls === 'c1' ? 1 : 2)) continue;
       }

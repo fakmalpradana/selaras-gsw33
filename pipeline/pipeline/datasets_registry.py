@@ -14,8 +14,10 @@ DATA = ROOT / "web" / "public" / "data"
 LAPADAT_DOI = "https://doi.org/10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9"  # METHODS.md [lapadat2025]
 AR6_URL = "https://sealevel.nasa.gov/ipcc-ar6-sea-level-projection-tool"  # METHODS.md [ar6]
 UHSLC_URL = "https://uhslc.soest.hawaii.edu/datainfo/"  # METHODS.md [uhslc]
-OSM_OWNER = "OpenStreetMap contributors"  # header source of sea.json / buildings_index.json
-OSM_LICENCE = "ODbL"  # stated in buildings_index.json source
+OSM_OWNER = "OpenStreetMap contributors"  # header source of sea.json (coastline)
+OSM_LICENCE = "ODbL"
+CKTRP_OWNER = "Dinas Cipta Karya, Tata Ruang dan Pertanahan (CKTRP) DKI Jakarta"
+CKTRP_LICENCE = "belum dikonfirmasi"
 
 
 def _read(data: Path, name: str):
@@ -43,12 +45,12 @@ def build(data: Path = DATA) -> list[dict]:
     if dem:
         cov = dem["coverage"]
         out.append(_grid_entry(
-            dem, id="dem", title="DEM komposit (Z_g): DTM DKI 1,5 m + DEMNAS",
+            dem, id="dem", title="DEM (Z_g): DTM DKI 1,5 m (bare-earth, hydro-enforced + jalan)",
             owner=None, source_url=None, licence=None, files=["dem.json", "dem.bin"],
-            resolution=f"{cell(dem)} (DTM 1,5 m {cov['dtm_pct']}% sel darat; DEMNAS ~8 m {cov['demnas_pct']}%, dirata-rata ke {cell(dem)})"))
+            resolution=f"{cell(dem)} (DTM 1,5 m dirata-rata ke {cell(dem)}; {cov['dtm_pct']}% sel darat bernilai, sisanya di luar AOI)"))
     if dsrc:
         out.append(_grid_entry(
-            dsrc, id="dem_source", title="Sumber per sel DEM (0 tanpa data, 1 DTM, 2 DEMNAS)",
+            dsrc, id="dem_source", title="Sumber per sel DEM (0 tanpa data, 1 DTM DKI 1,5 m)",
             owner=None, source_url=None, licence=None, files=["dem_source.json", "dem_source.bin"], resolution=cell(dsrc)))
     if sea:
         out.append(_grid_entry(
@@ -83,13 +85,19 @@ def build(data: Path = DATA) -> list[dict]:
             "source_url": AR6_URL, "licence": None, "files": ["slr.json"],
         })
     if bld:
-        out.append({
-            "id": "buildings", "title": "Footprint bangunan OSM (keterpaparan)", "owner": OSM_OWNER, "status": bld["status"],
-            "crs": dem["crs"] if dem else None, "vertical_datum": None,
-            "epoch": "Overpass 2026-11-26 (header buildings_index.json)", "resolution": f"{bld['count']} footprint; indeks ke sel grid AOI",
-            "source_url": None, "licence": OSM_LICENCE,
-            "files": ["buildings_index.json", "buildings_index.bin", "buildings_attrs.bin", "buildings_kel.json"],
-        })
+        geom = _read(data, "buildings_geom.json")
+        files = ["buildings_index.json", "buildings_index.bin", "buildings_attrs.bin", "buildings_kel.json"]
+        if geom:
+            files += ["buildings_geom.json", "buildings_geom.bin", "buildings_geom_idx.bin", "buildings_meta.bin"]
+        entry = {
+            "id": "buildings_dcktrp", "title": "Tapak bangunan Dinas CKTRP DKI (keterpaparan, LOD1)", "owner": CKTRP_OWNER,
+            "status": bld["status"], "crs": dem["crs"] if dem else None, "vertical_datum": None,
+            "epoch": None, "resolution": f"{bld['count']} footprint; indeks ke sel grid AOI",
+            "source_url": None, "licence": CKTRP_LICENCE, "files": files,
+        }
+        if geom:
+            entry["status_footprint"], entry["status_height"] = geom["status_footprint"], geom["status_height"]
+        out.append(entry)
     pop = _read(data, "population.json")
     if pop is not None:
         out.append({"id": "population", "title": "Penduduk per kelurahan", "owner": None, "status": "Indikatif", "crs": None,
@@ -107,6 +115,8 @@ def build(data: Path = DATA) -> list[dict]:
         out.append({"id": "methods", "title": "Metode dan keterbatasan (METHODS.md)", "owner": None, "status": "Indikatif",
                     "crs": None, "vertical_datum": None, "epoch": None, "resolution": None,
                     "source_url": None, "licence": None, "files": ["methods.json"]})
+    for e in out:
+        e["used"] = True  # registry lists only layers the prototype uses (OSM buildings and DEMNAS are no longer used)
     return out
 
 

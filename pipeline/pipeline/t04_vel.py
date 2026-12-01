@@ -24,9 +24,13 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "pipeline" / "raw"
 OUT = ROOT / "web" / "public" / "data"
 
-# Grid from contracts/aoi.geojson (grid_epsg32748)
-ORIGIN_X, ORIGIN_Y, CELL, W, H = 709130.0, 9328700.0, 10.0, 1555, 1113
 NODATA = -32768
+
+
+def load_grid() -> tuple[float, float, float, int, int]:
+    """AOI grid = header of dem.json (written by T01, already cropped to the DTM extent)."""
+    g = json.loads((OUT / "dem.json").read_text())
+    return float(g["origin_x"]), float(g["origin_y"]), float(g["cell_m"]), int(g["width"]), int(g["height"])
 
 RUM_SPACING_M = 450.0
 # Direct radius = 1.5 x RUM spacing (675 m): every cell inside a RUM footprint has its own centre
@@ -92,6 +96,7 @@ def zones():
 
 
 def build():
+    ORIGIN_X, ORIGIN_Y, CELL, W, H = load_grid()
     pts = load_points()
     xs = ORIGIN_X + (np.arange(W) + 0.5) * CELL
     ys = ORIGIN_Y - (np.arange(H) + 0.5) * CELL
@@ -156,6 +161,7 @@ def build():
 
 
 def write(vel, sig, stats):
+    ORIGIN_X, ORIGIN_Y, CELL, W, H = load_grid()
     OUT.mkdir(parents=True, exist_ok=True)
     src_common = (
         "Lapadat & Hanssen InSAR 3D RUM velocities 2014-2025 (4TU, doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 v3), "

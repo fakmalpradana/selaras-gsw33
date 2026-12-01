@@ -3,9 +3,11 @@
 import type { StructureInput } from '../../core/hydro';
 import { crestHeight, defaultSettleMPerYr, freeboard, settleMmToMPerYr, type StructureParams } from '../../core/projections';
 import type { StructureState } from '../../state';
+import { lonLatToGrid, type Bounds, type GridRef } from '../../core/geo';
 
-export interface Bounds { west: number; east: number; south: number; north: number }
+export type { Bounds } from '../../core/geo';
 export type LonLat = [number, number];
+export { lonLatToGrid, gridToLonLat } from '../../core/geo';
 export type SegStatus = 'Nyata' | 'Indikatif' | 'Sintetis';
 
 /** Geometry-side record of one segment (parameters live in state.structures). */
@@ -24,26 +26,13 @@ export interface Segment {
 }
 
 /**
- * lon/lat -> fractional (col,row) with the SAME affine approximation rob uses to drape the grid on the AOI
- * rectangle (no proj4 in the project): col = (lon-west)/(east-west)*W, row = (north-lat)/(north-south)*H.
- * Skew vs true EPSG:32748 is up to ~1 cell (10 m) across the AOI; walls and flood layer stay mutually consistent.
- */
-export function lonLatToGrid(p: LonLat, b: Bounds, W: number, H: number): [number, number] {
-  return [((p[0] - b.west) / (b.east - b.west)) * W, ((b.north - p[1]) / (b.north - b.south)) * H];
-}
-
-/** Inverse of lonLatToGrid for fractional grid coordinates. */
-export function gridToLonLat(col: number, row: number, b: Bounds, W: number, H: number): LonLat {
-  return [b.west + (col / W) * (b.east - b.west), b.north - (row / H) * (b.north - b.south)];
-}
-
-/**
  * Rasterise a polyline to a 4-connected cell path (METHODS §4 / T06: no diagonal-only steps, so the 8-neighbour
  * flood fill cannot leak through the wall). Grid traversal (Amanatides-Woo) moves exactly one cell in x OR y per
  * step. Cells outside the grid are skipped. Consecutive duplicates are removed; the path may revisit a cell if the
  * polyline self-crosses.
  */
-export function rasterizePolyline(coords: readonly LonLat[], b: Bounds, W: number, H: number): number[] {
+export function rasterizePolyline(coords: readonly LonLat[], g: GridRef): number[] {
+  const W = g.width, H = g.height;
   const out: number[] = [];
   // Guard: any non-finite coordinate or grid size makes the traversal ill-defined (and could loop): return nothing.
   if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0 || coords.some((c) => !c || !Number.isFinite(c[0]) || !Number.isFinite(c[1]))) return out;
@@ -52,7 +41,7 @@ export function rasterizePolyline(coords: readonly LonLat[], b: Bounds, W: numbe
     const idx = cy * W + cx;
     if (out.length === 0 || out[out.length - 1] !== idx) out.push(idx);
   };
-  const pts = coords.map((c) => lonLatToGrid(c, b, W, H));
+  const pts = coords.map((c) => lonLatToGrid(c, g));
   if (pts.length === 1) emit(Math.floor(pts[0][0]), Math.floor(pts[0][1]));
   for (let k = 0; k + 1 < pts.length; k++) {
     const [x0, y0] = pts[k];
@@ -228,10 +217,12 @@ export function toStructuresGeoJSON(
 
 /**
  * Validate an uploaded structures FeatureCollection beyond the JSON schema: every line has >= 2 points, every
- * coordinate is a pair of finite numbers inside the AOI bbox, ids are unique in the file and not already in use.
+ * coordinate is a pair of finite numbers inside the AOI bbox (and the AOI polygon when `inside` is given), ids are unique in the file and not already in use.
  * Returns an Indonesian error message, or null when acceptable (then nothing is rejected).
  */
-export function validateStructureUpload(fc: { features?: unknown }, b: Bounds, existingIds: Iterable<string>): string | null {
+export const OUTSIDE_AOI_MSG = 'Titik di luar batas AOI prototipe; garis GSW hanya bisa digambar di dalam batas.';
+
+export function validateStructureUpload(fc: { features?: unknown }, b: Bounds, existingIds: Iterable<string>, inside?: (p: LonLat) => boolean): string | null {
   const feats = Array.isArray(fc.features) ? fc.features as any[] : [];
   if (!feats.length) return 'Berkas tidak berisi ruas.';
   const used = new Set(existingIds);
@@ -242,6 +233,7 @@ export function validateStructureUpload(fc: { features?: unknown }, b: Bounds, e
     for (const c of coords) {
       if (!Array.isArray(c) || c.length < 2 || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return `Ruas ${id ?? '?'}: ada koordinat yang bukan pasangan angka terhingga.`;
       if (c[0] < b.west || c[0] > b.east || c[1] < b.south || c[1] > b.north) return `Ruas ${id ?? '?'}: koordinat di luar wilayah studi (AOI).`;
+      if (inside && !inside([c[0], c[1]])) return `Ruas ${id ?? '?'}: ${OUTSIDE_AOI_MSG}`;
     }
     if (used.has(id)) return `ID ruas ${id} sudah dipakai; ubah ID di berkas atau hapus ruas yang ada. Tidak ada ruas yang dimuat.`;
     used.add(id);

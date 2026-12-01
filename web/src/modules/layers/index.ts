@@ -1,7 +1,8 @@
-// Optional map layers: InSAR settling rate (vel.bin) and DEM source (dem_source.bin) as single-tile canvases.
+// Optional map layers: InSAR settling rate (vel.bin) as a single-tile canvas.
 // Each toggle row is revealed only when its grid loaded (nothing is shown that cannot be drawn).
 import { Rectangle, SingleTileImageryProvider, type ImageryLayer, type Viewer } from 'cesium';
-import { AOI } from '../../core/aoi';
+import { gridWarp } from '../../core/aoi';
+import { warpRgba } from '../../core/geo';
 import { NODATA } from '../../core/hydro';
 import type { Assets, Grid } from '../../core/loader';
 import type { LayerToggles } from '../../ui/layout';
@@ -26,20 +27,23 @@ export function sinkingScale(vel: Int16Array, sea: Uint8Array, p = 0.98): number
 }
 
 export function initLayers(viewer: Viewer, ui: LayerToggles, assets: Assets): { refreshTheme(): void } {
-  const vel = assets.grids.vel, sea = assets.grids.sea, src = assets.grids.dem_source;
-  const rect = Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north);
+  const vel = assets.grids.vel, sea = assets.grids.sea;
+  const warp = gridWarp();
+  const rect = Rectangle.fromDegrees(warp.rect.west, warp.rect.south, warp.rect.east, warp.rect.north);
   const refreshers: (() => void)[] = [];
 
-  function overlay(grid: Grid, paint: (img: ImageData) => void, toggle: HTMLInputElement, id: 'vel' | 'demsrc'): void {
+  function overlay(grid: Grid, paint: (img: ImageData) => void, toggle: HTMLInputElement, id: 'vel'): void {
     const { width: W, height: H } = grid.header;
-    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    const canvas = document.createElement('canvas'); canvas.width = warp.width; canvas.height = warp.height;
     const ctx = canvas.getContext('2d')!;
     let layer: ImageryLayer | null = null;
     let seq = 0;
     async function draw(): Promise<void> {
       const my = ++seq;
-      const img = ctx.createImageData(W, H);
-      paint(img);
+      const cells = ctx.createImageData(W, H); // RGBA per grid cell
+      paint(cells);
+      const img = ctx.createImageData(warp.width, warp.height);
+      warpRgba(cells.data, warp.lookup, img.data);
       ctx.putImageData(img, 0, 0);
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
       if (!blob || my !== seq) return;
@@ -81,21 +85,6 @@ export function initLayers(viewer: Viewer, ui: LayerToggles, assets: Assets): { 
         img.data[o + 3] = Math.round(255 * Math.min(1, -v[i] / scale));
       }
     }, ui.vel, 'vel');
-  }
-  if (src) {
-    const box = legend(ui.legendHost, [{ sw: 'var(--ok)', text: 'DTM 1,5 m (DKI)' }, { sw: 'var(--oker)', text: 'DEMNAS' }]);
-    box.hidden = true;
-    ui.demsrc.addEventListener('change', () => { box.hidden = !ui.demsrc.checked; });
-    overlay(src, (img) => {
-      const dtm = hexToRgb(cssVar('--ok')) ?? [47, 125, 79], dn = hexToRgb(cssVar('--oker')) ?? [138, 90, 0];
-      const d = src.data as Uint8Array;
-      for (let i = 0; i < d.length; i++) {
-        const c = d[i] === 1 ? dtm : d[i] === 2 ? dn : null;
-        if (!c) continue;
-        const o = i * 4;
-        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
-      }
-    }, ui.demsrc, 'demsrc');
   }
   return { refreshTheme() { refreshers.forEach((f) => f()); } };
 }

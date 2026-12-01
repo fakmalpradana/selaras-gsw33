@@ -3,21 +3,25 @@ import { runFlood, type FloodGrid, type StructureInput } from '../../core/hydro'
 import { emptyStructure, type StructureState } from '../../state';
 import {
   buildStructureInputs, validateStructureUpload, gridToLonLat, isComplete, isFourConnected, lonLatToGrid, nextSegmentId, rasterizePolyline,
-  segmentIndicator, structuresKey, toParams, toStructuresGeoJSON, type Bounds, type LonLat, type Segment,
+  segmentIndicator, structuresKey, toParams, toStructuresGeoJSON, type LonLat, type Segment,
 } from './logic';
+import type { GridRef } from '../../core/geo';
 import { validate } from '../../core/contracts';
 
-// Synthetic bounds: 1 degree = whole grid, so cell (c,r) centre is easy to compute.
-const B: Bounds = { west: 100, east: 101, south: 0, north: 1 };
-const cellCentre = (c: number, r: number, W: number, H: number): LonLat => gridToLonLat(c + 0.5, r + 0.5, B, W, H);
+// Synthetic grids placed on real UTM 48S coordinates (same placement as dem.json); cell (c,r) centre via gridToLonLat.
+const G = (W: number, H: number): GridRef => ({ originX: 709130, originY: 9328700, cellM: 10, width: W, height: H });
+const cellCentre = (c: number, r: number, W: number, H: number): LonLat => gridToLonLat(c + 0.5, r + 0.5, G(W, H));
 
 describe('lonLatToGrid', () => {
   it('maps corners and roundtrips', () => {
-    expect(lonLatToGrid([100, 1], B, 10, 20)).toEqual([0, 0]);
-    expect(lonLatToGrid([101, 0], B, 10, 20)).toEqual([10, 20]);
-    const [c, r] = lonLatToGrid(gridToLonLat(3.25, 7.5, B, 10, 20), B, 10, 20);
-    expect(c).toBeCloseTo(3.25, 9);
-    expect(r).toBeCloseTo(7.5, 9);
+    const g = G(10, 20);
+    const [c0, r0] = lonLatToGrid(gridToLonLat(0, 0, g), g);
+    expect(c0).toBeCloseTo(0, 6); expect(r0).toBeCloseTo(0, 6);
+    const [c1, r1] = lonLatToGrid(gridToLonLat(10, 20, g), g);
+    expect(c1).toBeCloseTo(10, 6); expect(r1).toBeCloseTo(20, 6);
+    const [c, r] = lonLatToGrid(gridToLonLat(3.25, 7.5, g), g);
+    expect(c).toBeCloseTo(3.25, 6);
+    expect(r).toBeCloseTo(7.5, 6);
   });
 });
 
@@ -29,25 +33,25 @@ describe('rasterizePolyline', () => {
     for (let k = 0; k < 200; k++) {
       const pts: LonLat[] = [];
       const n = 2 + Math.floor(rnd() * 4);
-      for (let i = 0; i < n; i++) pts.push(gridToLonLat(rnd() * W, rnd() * H, B, W, H));
-      const path = rasterizePolyline(pts, B, W, H);
+      for (let i = 0; i < n; i++) pts.push(gridToLonLat(rnd() * W, rnd() * H, G(W, H)));
+      const path = rasterizePolyline(pts, G(W, H));
       expect(path.length).toBeGreaterThan(0);
       expect(isFourConnected(path, W)).toBe(true);
     }
   });
   it('pure diagonal gives staircase, not diagonal-only steps', () => {
-    const path = rasterizePolyline([cellCentre(0, 0, W, H), cellCentre(9, 9, W, H)], B, W, H);
+    const path = rasterizePolyline([cellCentre(0, 0, W, H), cellCentre(9, 9, W, H)], G(W, H));
     expect(isFourConnected(path, W)).toBe(true);
     expect(path.length).toBeGreaterThanOrEqual(19); // 10 + 9 steps
   });
   it('line exactly on cell corners stays 4-connected', () => {
-    const path = rasterizePolyline([gridToLonLat(0, 0, B, W, H), gridToLonLat(8, 8, B, W, H)], B, W, H);
+    const path = rasterizePolyline([gridToLonLat(0, 0, G(W, H)), gridToLonLat(8, 8, G(W, H))], G(W, H));
     expect(isFourConnected(path, W)).toBe(true);
   });
   it('skips out-of-grid cells and handles single points', () => {
-    const path = rasterizePolyline([[99, 0.5], [100.1, 0.5]], B, W, H);
+    const path = rasterizePolyline([gridToLonLat(-5, 3.5, G(W, H)), gridToLonLat(2, 3.5, G(W, H))], G(W, H));
     expect(path.every((i) => i >= 0 && i < W * H)).toBe(true);
-    expect(rasterizePolyline([cellCentre(2, 3, W, H)], B, W, H)).toEqual([3 * W + 2]);
+    expect(rasterizePolyline([cellCentre(2, 3, W, H)], G(W, H))).toEqual([3 * W + 2]);
   });
 });
 
@@ -74,9 +78,9 @@ const behindWet = (d: Int16Array, rowFrom: number) => {
 
 describe('GSW acceptance (real runFlood)', () => {
   const grid = makeGrid((_c, r) => r === 0); // sea along the north edge
-  const full = rasterizePolyline([cellCentre(0, 5, W, H), cellCentre(11, 5, W, H)], B, W, H);
-  const left = rasterizePolyline([cellCentre(0, 5, W, H), cellCentre(5, 5, W, H)], B, W, H);
-  const right = rasterizePolyline([cellCentre(7, 5, W, H), cellCentre(11, 5, W, H)], B, W, H);
+  const full = rasterizePolyline([cellCentre(0, 5, W, H), cellCentre(11, 5, W, H)], G(W, H));
+  const left = rasterizePolyline([cellCentre(0, 5, W, H), cellCentre(5, 5, W, H)], G(W, H));
+  const right = rasterizePolyline([cellCentre(7, 5, W, H), cellCentre(11, 5, W, H)], G(W, H));
 
   it('line with a gap: area behind still floods', () => {
     const s = [toInput('a', left, 3), toInput('b', right, 3)];
@@ -98,7 +102,7 @@ describe('GSW acceptance (real runFlood)', () => {
   it('rasterised diagonal wall holds against 8-neighbour flow; diagonal-only chain leaks', () => {
     const g = makeGrid((c) => c === 0); // sea along west edge
     // Diagonal from top edge (col 2,row 0) to right edge (col 11,row 9); far side = upper right triangle.
-    const diag = rasterizePolyline([cellCentre(2, 0, W, H), cellCentre(11, 9, W, H)], B, W, H);
+    const diag = rasterizePolyline([cellCentre(2, 0, W, H), cellCentre(11, 9, W, H)], G(W, H));
     expect(isFourConnected(diag, W)).toBe(true);
     const d = wet(g, [toInput('d', diag, 3)], 2, true);
     expect(d[0 * W + 11]).toBe(0); // far corner dry
@@ -189,9 +193,9 @@ describe('upload guards', () => {
   const B = { west: 0, east: 10, south: 0, north: 10 };
   const ft = (id: string, coords: unknown) => ({ properties: { id }, geometry: { coordinates: coords } });
   it('rasterizePolyline returns empty for non-finite input (never loops)', () => {
-    expect(rasterizePolyline([[0, 0], [NaN, 5]], B, 10, 10)).toEqual([]);
-    expect(rasterizePolyline([[0, 0], [Infinity, 5]], B, 10, 10)).toEqual([]);
-    expect(rasterizePolyline([[0, 0], [5, 5]], B, NaN, 10)).toEqual([]);
+    expect(rasterizePolyline([[106.9, -6.1], [NaN, 5]], G(10, 10))).toEqual([]);
+    expect(rasterizePolyline([[106.9, -6.1], [Infinity, 5]], G(10, 10))).toEqual([]);
+    expect(rasterizePolyline([[106.9, -6.1], [106.9, -6.1]], G(NaN, 10))).toEqual([]);
   });
   it('accepts a valid file', () => {
     expect(validateStructureUpload({ features: [ft('gsw33-01', [[1, 1], [2, 2]])] }, B, [])).toBeNull();
@@ -204,5 +208,7 @@ describe('upload guards', () => {
     expect(validateStructureUpload({ features: [ft('a', [[1, 1], [2, 2]])] }, B, ['a'])).toMatch(/sudah dipakai/);
     expect(validateStructureUpload({ features: [ft('a', [[1, 1], [2, 2]]), ft('a', [[1, 1], [2, 2]])] }, B, [])).toMatch(/sudah dipakai/);
     expect(validateStructureUpload({ features: [] }, B, [])).toMatch(/tidak berisi/);
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1], [2, 2]])] }, B, [], (p) => p[0] < 1.5)).toMatch(/di luar batas AOI prototipe/);
+    expect(validateStructureUpload({ features: [ft('a', [[1, 1], [2, 2]])] }, B, [], () => true)).toBeNull();
   });
 });

@@ -3,7 +3,8 @@ import {
   CallbackProperty, Cartesian3, Cartographic, Color, Math as CMath, PolylineDashMaterialProperty, ScreenSpaceEventHandler,
   ScreenSpaceEventType, type Entity, type Viewer,
 } from 'cesium';
-import { AOI } from '../../core/aoi';
+import { AOI, GRID } from '../../core/aoi';
+import { pointInParts } from '../../core/geo';
 import { validate } from '../../core/contracts';
 import { crestHeight } from '../../core/projections';
 import type { Assets } from '../../core/loader';
@@ -14,7 +15,7 @@ import { mapMode } from '../../ui/mode';
 import { themeColors } from '../../ui/theme';
 import { composeWL, type SlrJson } from '../rob/logic';
 import {
-  incompleteReason, nextSegmentId, validateStructureUpload, rasterizePolyline, segmentIndicator, settlementDefault, toParams, toStructuresGeoJSON,
+  OUTSIDE_AOI_MSG, incompleteReason, nextSegmentId, validateStructureUpload, rasterizePolyline, segmentIndicator, settlementDefault, toParams, toStructuresGeoJSON,
   wallPhase, type LonLat, type Segment, type WallPhase,
 } from './logic';
 import { registry } from './registry';
@@ -77,13 +78,13 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refr
       const coords = f.geometry.coordinates as LonLat[];
       list.push({
         id: p.id, kind: p.kind, segment: p.segment, status: p.status, coords,
-        widthM: p.width_m, drawn: false, cells: Uint32Array.from(rasterizePolyline(coords, AOI, W, H)),
+        widthM: p.width_m, drawn: false, cells: Uint32Array.from(rasterizePolyline(coords, GRID)),
       });
     }
     registry.setMany(list);
   }
 
-  const rasterize = (coords: LonLat[]): Uint32Array => Uint32Array.from(rasterizePolyline(coords, AOI, W, H));
+  const rasterize = (coords: LonLat[]): Uint32Array => Uint32Array.from(rasterizePolyline(coords, GRID));
   function addSegment(coords: LonLat[]): string | null {
     const cells = rasterize(coords);
     if (cells.length === 0) return null;
@@ -250,7 +251,9 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refr
     const g = Cartographic.fromCartesian(c);
     return [CMath.toDegrees(g.longitude), CMath.toDegrees(g.latitude)];
   };
-  const inAoi = (p: LonLat): boolean => p[0] >= AOI.west && p[0] <= AOI.east && p[1] >= AOI.south && p[1] <= AOI.north;
+  const aoiParts = assets.aoiBoundary?.parts ?? null;
+  // Inside the prototype AOI polygon when it is loaded; otherwise fall back to the bbox.
+  const inAoi = (p: LonLat): boolean => (aoiParts ? pointInParts(p, aoiParts) : p[0] >= AOI.west && p[0] <= AOI.east && p[1] >= AOI.south && p[1] <= AOI.north);
 
   function stopDraw(): void {
     drawing = false; pts = []; cursor = null; lastPx = null; mapMode.set('draw', false);
@@ -288,7 +291,7 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refr
       if (lastPx && Math.hypot(px.x - lastPx.x, px.y - lastPx.y) < 4) return; // 2nd click of a double-click
       const p = pick(px);
       if (!p) return;
-      if (!inAoi(p)) { panel.hint.textContent = 'Titik di luar AOI diabaikan.'; return; }
+      if (!inAoi(p)) { panel.hint.textContent = OUTSIDE_AOI_MSG; panel.toast(OUTSIDE_AOI_MSG); return; }
       lastPx = { x: px.x, y: px.y };
       pts.push(p);
       panel.hint.textContent = `${pts.length} titik. Klik ganda = selesai, Esc = batal.`;
@@ -332,8 +335,8 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refr
       const obj = JSON.parse(await file.text());
       const errs = validate('structures', obj);
       if (errs.length) { panel.hint.textContent = `Berkas ditolak, tidak sesuai kontrak structures: ${errs[0]}`; return; }
-      const bad = validateStructureUpload(obj, AOI, [...Object.keys(store.get().structures), ...registry.all().map((x) => x.id)]);
-      if (bad) { panel.hint.textContent = `Berkas ditolak: ${bad}`; return; }
+      const bad = validateStructureUpload(obj, AOI, [...Object.keys(store.get().structures), ...registry.all().map((x) => x.id)], inAoi);
+      if (bad) { panel.hint.textContent = `Berkas ditolak: ${bad}`; panel.toast(`Berkas ditolak: ${bad}`); return; }
       let n = 0;
       for (const ft of obj.features) {
         const p = ft.properties;
@@ -363,6 +366,6 @@ export function initGsw(viewer: Viewer, panel: GswPanel, assets: Assets): { refr
   refresh();
   panel.hint.textContent = defaultHint;
   // Test/demo hook: add a segment from coordinates (no parameter values are set).
-  (window as any).__gsw = { addSegment, registry };
+  (window as any).__gsw = { addSegment, registry, inAoi };
   return { refreshTheme: updateWalls };
 }

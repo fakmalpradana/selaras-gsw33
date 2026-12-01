@@ -8,7 +8,7 @@ from pipeline import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "web" / "public" / "data"
-AOI = json.loads((ROOT / "contracts" / "aoi.geojson").read_text())["features"][0]["properties"]["grid_epsg32748"]
+AOI = json.loads((DATA / "dem.json").read_text())  # cropped AOI grid written by T01
 
 
 def _load(name):

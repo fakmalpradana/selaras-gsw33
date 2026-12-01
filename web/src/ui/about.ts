@@ -15,6 +15,12 @@ function link(url: string | null): string {
   return safe ? `<a href="${safe}" target="_blank" rel="noopener noreferrer">${safe}</a>` : cell(url);
 }
 
+/** Footprint attribution line, owner taken from the datasets registry (buildings_dcktrp). */
+export function bldCredit(datasets: DatasetEntry[] | undefined): string {
+  const o = datasets?.find((d) => d.id === 'buildings_dcktrp')?.owner;
+  return `Tapak bangunan © Dinas CKTRP DKI Jakarta (${o ?? 'Dinas Cipta Karya, Tata Ruang dan Pertanahan DKI Jakarta'}). Tinggi bangunan (BHM/OHM/DSM−DTM) berstatus Indikatif dan hanya untuk visualisasi.`;
+}
+
 export function renderAbout(datasets: DatasetEntry[] | undefined): string {
   const rows = (datasets ?? []).map((d) => {
     const st = d.status as BadgeStatus;
@@ -38,6 +44,7 @@ export function renderAbout(datasets: DatasetEntry[] | undefined): string {
     (['Nyata', 'Indikatif', 'Sintetis'] as const).map((s) => `<li><span class="badge ${BADGE_CLASS[s]}">${s}</span> ${escapeHtml(BADGE_HINT[s])}</li>`).join('') +
     '</ul>' +
     '<h3>Sumber data</h3>' + table +
+    `<p class="muted small">${escapeHtml(bldCredit(datasets))}</p>` +
     '<h3>Selengkapnya</h3>' +
     '<p><a href="#/metode">Metode (persamaan, parameter, referensi)</a> · <a href="#/keterbatasan">Keterbatasan</a></p></section>';
 }

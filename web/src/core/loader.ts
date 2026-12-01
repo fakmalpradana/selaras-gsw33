@@ -1,5 +1,7 @@
 // Asset loader: fetches /data/ files per contracts, validates, never throws to the caller.
 import { validate, type SchemaName } from './contracts';
+import { parseAoiBoundary, type AoiBoundary } from './geo';
+import type { GeomHeader } from '../modules/buildings/geom';
 
 export type GridArray = Int16Array | Uint8Array;
 
@@ -38,6 +40,10 @@ export interface Assets {
   methods?: unknown;
   /** Optional (T11): buildings_index.{json,bin}, buildings_attrs.bin, buildings_kel.json. */
   buildings?: BuildingsAssets;
+  /** Optional (v3): footprint polygons + height source per building (same row order as `buildings`). */
+  buildingsGeom?: BuildingsGeomAssets;
+  /** Optional (v3): aoi_boundary.geojson, the computable area (METHODS §5, §7.5). */
+  aoiBoundary?: AoiBoundary;
   /** Optional (T11): population.json; absent = no population numbers are shown. */
   population?: Array<{ kel_id: number; name: string; pop: number; year: number; source: string }>;
   /** One record per requested asset; missing ones have ok=false. */
@@ -63,6 +69,8 @@ export interface BuildingsAssets {
   attrsBuf: ArrayBuffer | null;
   kel: Array<{ kel_id: number; name: string; kecamatan: string; kota: string; aoi_area_frac: number }>;
 }
+
+export interface BuildingsGeomAssets { header: GeomHeader; pos: ArrayBuffer; idx: ArrayBuffer; meta: ArrayBuffer }
 
 export const GRID_NAMES = ['dem', 'vel', 'vel_sigma', 'sea'] as const;
 export const DATA_BASE = '/data/';
@@ -125,6 +133,15 @@ export async function loadAssets(f: Fetcher = fetch, base = DATA_BASE): Promise<
     if (!isListed(out.datasets, 'structures.geojson')) throw new Error('tidak terdaftar di datasets.json (opsional)');
     out.structures = (await getJson(f, `${base}structures.geojson`, 'structures')) as Assets['structures'];
   }));
+  jobs.push(attempt('aoi_boundary', async () => {
+    const res = await f(`${base}aoi_boundary.geojson`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    let obj: unknown;
+    try { obj = JSON.parse(await res.text()); } catch { throw new Error('bukan JSON (file tidak ada)'); }
+    const b = parseAoiBoundary(obj);
+    if (!b) throw new Error('aoi_boundary.geojson: bentuk tidak dikenal');
+    out.aoiBoundary = b;
+  }).then(() => { if (!out.aoiBoundary) console.info('aoi_boundary.geojson tidak ada; batas AOI tidak digambar.'); }));
   jobs.push(attempt('methods', async () => { out.methods = await getJson(f, `${base}methods.json`, 'methods'); }));
   await Promise.all(jobs);
   return out;
@@ -155,6 +172,22 @@ export async function loadExposureAssets(assets: Assets, f: Fetcher = fetch, bas
     rec('buildings', true);
   } catch (e) {
     rec('buildings', false, e instanceof Error ? e.message : String(e));
+  }
+  try {
+    if (!assets.buildings) throw new Error('bangunan tidak termuat');
+    if (!isListed(assets.datasets, 'buildings_geom.json')) throw new Error('tidak terdaftar di datasets.json (opsional)');
+    const header = JSON.parse(await (await f(`${base}buildings_geom.json`)).text()) as GeomHeader;
+    const bin = async (name: string): Promise<ArrayBuffer> => {
+      const r = await f(`${base}${name}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status} (${name})`);
+      return r.arrayBuffer();
+    };
+    const [pos, idx, meta] = await Promise.all([bin('buildings_geom.bin'), bin('buildings_geom_idx.bin'), bin('buildings_meta.bin')]);
+    if (header.count !== assets.buildings.index.count) throw new Error(`jumlah bangunan geom ${header.count} != index ${assets.buildings.index.count}`);
+    assets.buildingsGeom = { header, pos, idx, meta };
+    rec('buildings_geom', true);
+  } catch (e) {
+    rec('buildings_geom', false, e instanceof Error ? e.message : String(e));
   }
   try {
     if (!isListed(assets.datasets, 'population.json')) throw new Error('tidak terdaftar di datasets.json (opsional)');

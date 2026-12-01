@@ -5,13 +5,14 @@ import { store } from '../../state';
 import { createBadge, type BadgeStatus } from '../../ui/badges';
 import { el } from '../../ui/dom';
 import { analysis, type AnalysisState } from '../analysis';
-import { buildingsPerKel, cellCentreLonLat, depthClassOf, type BuildingsAttrs, type BuildingsData } from '../exposure/logic';
+import { buildingsPerKel, depthClassOf, type BuildingsAttrs, type BuildingsData } from '../exposure/logic';
+import type { Exporter } from '../buildings/actions';
+import { buildingId, HEIGHT_SRC_LABEL, type BuildingsGeom } from '../buildings/geom';
 import { registry } from '../gsw/registry';
 import { segmentRows } from '../summary/answer';
 import { SSP_LABEL, SUBSIDENCE_LABEL, csvCell, nfDec, nfInt, nfSigned } from '../summary/logic';
 import { composeWL, type SlrJson } from '../rob/logic';
 import { mapResults } from '../rob/results';
-import { AOI } from '../../core/aoi';
 import {
   KEL0_NAME, buildKelRows, filterBuildings, filterKelRows, kelTotals, sortRows, titleCase, virtualWindow,
   type DepthFilter, type KelSortKey, type KelTableRow, type SortDir,
@@ -23,7 +24,10 @@ export interface DataCtx {
   attrs: BuildingsAttrs | null;
   openUpload(): void;
   exportStructures(): void;
-  flyTo(lon: number, lat: number): void;
+  geom: BuildingsGeom | null;
+  exporter: Exporter | null;
+  /** Fly to a building (Peta view) and highlight it. */
+  flyToBuilding(i: number): void;
 }
 
 type TabId = 'kel' | 'ruas' | 'bang' | 'data';
@@ -99,6 +103,7 @@ export function initData(root: HTMLElement, ctx: DataCtx): { onShow(): void } {
     for (const [t, x] of tabBtns) { x.b.setAttribute('aria-selected', String(t === id)); x.b.tabIndex = t === id ? 0 : -1; }
     panel.setAttribute('aria-labelledby', `dtab-${id}`);
     gjBtn.hidden = id !== 'ruas';
+    csvBtn.hidden = id === 'bang';
     build();
   }
 
@@ -115,7 +120,7 @@ export function initData(root: HTMLElement, ctx: DataCtx): { onShow(): void } {
   const kelWrap = el('div', 'tblwrap'); kelWrap.tabIndex = 0; kelWrap.setAttribute('role', 'region'); kelWrap.setAttribute('aria-label', 'Tabel keterpaparan bangunan per kelurahan');
   kelWrap.append(kelTable);
   const kelFoot = el('p', 'muted small'); kelFoot.style.maxWidth = '90ch';
-  kelFoot.textContent = 'Bangunan dari OpenStreetMap (Indikatif). "Bagian di AOI" adalah porsi luas kelurahan di dalam wilayah studi; penduduk kelurahan yang terpotong dikalikan porsi ini. Sisi Bekasi belum punya batas desa, jadi digabung satu baris.';
+  kelFoot.textContent = 'Tapak bangunan: Dinas CKTRP DKI Jakarta (Nyata); tinggi Indikatif. "Bagian di AOI" adalah porsi luas kelurahan di dalam wilayah studi; penduduk kelurahan yang terpotong dikalikan porsi ini.';
   const COLS: { key: KelSortKey; label: string; left?: boolean }[] = [
     { key: 'name', label: 'Kelurahan', left: true }, { key: 'kec', label: 'Kecamatan', left: true }, { key: 'frac', label: 'Bagian di AOI' },
     { key: 'n', label: 'Bangunan' }, { key: 'w2050', label: 'Tergenang 2050' }, { key: 'w2100', label: 'Tergenang 2100' },
@@ -243,33 +248,97 @@ export function initData(root: HTMLElement, ctx: DataCtx): { onShow(): void } {
   void freeboard;
 
   // ================= Bangunan =================
+  // Default list = buildings affected in the shown year (d > 0 at the centroid cell); a switch shows all buildings.
+  type BSort = 'id' | 'kel' | 'h' | 'z0' | 'dep';
+  let showAll = false;
+  let bSortKey: BSort = 'dep';
+  let bSortDir: SortDir = 'desc';
+  const geom = ctx.geom;
   const bTools = el('div', 'tools'); bTools.dataset.methods = 'exposure';
   const clsSel = el('select');
-  for (const [v, t] of [['all', 'Semua'], ['c0', 'Kurang dari 0,3 m'], ['c1', '0,3–1 m'], ['c2', 'Lebih dari 1 m'], ['dry', 'Kering']] as [DepthFilter, string][]) clsSel.append(new Option(t, v));
+  const clsOpts: [DepthFilter, string][] = [['all', 'Semua kelas'], ['c0', 'Kurang dari 0,3 m'], ['c1', '0,3–1 m'], ['c2', 'Lebih dari 1 m'], ['dry', 'Kering']];
+  for (const [v, t] of clsOpts) clsSel.append(new Option(t, v));
   clsSel.addEventListener('change', () => { depthFilter = clsSel.value as DepthFilter; bFilter(); });
   const bKelSel = el('select');
   bKelSel.addEventListener('change', () => { kelFilter = Number(bKelSel.value); bFilter(); });
+  const allIn = el('input'); allIn.type = 'checkbox';
+  allIn.addEventListener('change', () => { showAll = allIn.checked; syncClsOptions(); bFilter(); });
+  const allLbl = el('label', 'check'); allLbl.append(allIn, el('span', undefined, 'Tampilkan semua bangunan'));
   const bNote = el('span', 'tools-note');
-  bTools.append(mkTool('Kelas kedalaman', clsSel), mkTool('Kelurahan', bKelSel), bNote);
+  const dlRow = el('div', 'btnrow');
+  const dlCsv = el('button', 'btn small', 'Unduh bangunan terdampak (CSV)'); dlCsv.type = 'button';
+  const dlGeo = el('button', 'btn small', 'Unduh bangunan terdampak (GeoJSON)'); dlGeo.type = 'button';
+  dlCsv.disabled = dlGeo.disabled = !ctx.exporter;
+  dlCsv.addEventListener('click', () => ctx.exporter?.csv());
+  dlGeo.addEventListener('click', () => ctx.exporter?.geojson());
+  dlRow.append(dlCsv, dlGeo);
+  bTools.append(mkTool('Kelas kedalaman', clsSel), mkTool('Kelurahan', bKelSel), allLbl, dlRow, bNote);
+  /** "Kering" only makes sense when all buildings are listed. */
+  function syncClsOptions(): void {
+    const dry = [...clsSel.options].find((o) => o.value === 'dry')!;
+    dry.disabled = !showAll;
+    if (!showAll && depthFilter === 'dry') { depthFilter = 'all'; clsSel.value = 'all'; }
+  }
   const vlist = el('div', 'vlist');
   const vhead = el('div', 'vhead');
-  const vheadYear = el('span', undefined, 'Kedalaman (m)');
-  vhead.append(el('span', undefined, 'No'), el('span', undefined, 'Kelurahan'), el('span', undefined, 'z₀ (m)'), el('span', undefined, 'v (mm/thn)'), vheadYear, el('span', undefined, 'Kelas'));
+  const BCOLS: { key: BSort | null; label: string }[] = [
+    { key: 'id', label: 'ID' }, { key: 'kel', label: 'Kelurahan' }, { key: 'h', label: 'Tinggi (m), sumber' }, { key: 'z0', label: 'z₀ (m)' },
+    { key: 'dep', label: 'Kedalaman (m)' }, { key: null, label: 'Kelas' },
+  ];
+  const bHeadBtns: { b: HTMLButtonElement; c: (typeof BCOLS)[number] }[] = [];
+  for (const c of BCOLS) {
+    if (!c.key) { vhead.append(el('span', undefined, c.label)); continue; }
+    const sp = el('span'); const b = el('button'); b.type = 'button'; b.style.cssText = 'all:unset;cursor:pointer;font-weight:700';
+    b.addEventListener('click', () => {
+      if (bSortKey === c.key) bSortDir = bSortDir === 'asc' ? 'desc' : 'asc'; else { bSortKey = c.key!; bSortDir = c.key === 'id' || c.key === 'kel' ? 'asc' : 'desc'; }
+      bFilter();
+    });
+    sp.append(b); vhead.append(sp); bHeadBtns.push({ b, c });
+  }
   const vscroll = el('div', 'vscroll'); vscroll.tabIndex = 0; vscroll.setAttribute('role', 'region'); vscroll.setAttribute('aria-label', 'Daftar bangunan, gulir untuk melihat lebih banyak');
   const vspacer = el('div', 'vspacer');
   vscroll.append(vspacer);
-  const vfoot = el('div', 'vfoot', 'Klik baris untuk terbang ke bangunan di Peta 3D. z₀ = Z_g(x, t_d) di sel centroid; kedalaman dari hitungan tahun yang sedang dipilih.');
+  const vfoot = el('div', 'vfoot', 'Klik baris untuk terbang ke bangunan di Peta 3D dan menyorotnya. Tapak: Dinas CKTRP DKI Jakarta (Nyata); tinggi Indikatif (hanya visualisasi). z₀ = rerata DTM di bawah tapak; kedalaman dari hitungan tahun yang sedang dipilih.');
   vlist.append(vhead, vscroll, vfoot);
   const CLS_TXT = ['kurang dari 0,3 m', '0,3–1 m', 'lebih dari 1 m'];
-  const CLS_VAR = ['--d1', '--d2', '--d3'];
+  const CLS_VAR = ['--bld-1', '--bld-2', '--bld-3']; // building ramp, same as the LOD1 layer
+  const bDepth = (i: number, depth: Int16Array | null): number | null => (depth ? depth[ctx.buildings!.cell[i]] : null);
+  const hOf = (i: number): number | null => (ctx.attrs && ctx.attrs.heightDm[i] > 0 ? ctx.attrs.heightDm[i] / 10 : null);
+  function sortBuildings(idx: Uint32Array, depth: Int16Array | null): Uint32Array {
+    const mul = bSortDir === 'asc' ? 1 : -1;
+    const val = (i: number): number | string | null => {
+      switch (bSortKey) {
+        case 'id': return geom ? geom.tile[i] * 1e7 + geom.rowInTile[i] : i;
+        case 'kel': return kelName.get(ctx.buildings!.kel[i]) ?? '';
+        case 'h': return hOf(i);
+        case 'z0': return ctx.attrs && ctx.attrs.z0Cm[i] !== -32768 ? ctx.attrs.z0Cm[i] : null;
+        default: { const d = bDepth(i, depth); return d !== null && d > 0 ? d : null; }
+      }
+    };
+    const arr = Array.from(idx);
+    const keys = new Map<number, number | string | null>();
+    for (const i of arr) keys.set(i, val(i));
+    arr.sort((x, y) => {
+      const a = keys.get(x)!, b = keys.get(y)!;
+      if (a === null || b === null) return a === b ? x - y : a === null ? 1 : -1; // nulls last
+      const c = typeof a === 'string' ? a.localeCompare(b as string, 'id') : (a as number) - (b as number);
+      return c !== 0 ? c * mul : x - y;
+    });
+    return Uint32Array.from(arr);
+  }
   function bFilter(): void {
     if (!ctx.buildings) return;
     const mr = mapResults.get();
-    visibleBuildings = filterBuildings(ctx.buildings.cell, ctx.buildings.kel, mr?.depth ?? null, depthFilter, kelFilter);
+    const eff: DepthFilter = !showAll && depthFilter === 'all' ? 'wet' : depthFilter;
+    visibleBuildings = sortBuildings(filterBuildings(ctx.buildings.cell, ctx.buildings.kel, mr?.depth ?? null, eff, kelFilter), mr?.depth ?? null);
     vspacer.style.height = `${visibleBuildings.length * ROW_H}px`;
     vscroll.scrollTop = Math.min(vscroll.scrollTop, Math.max(0, visibleBuildings.length * ROW_H - vscroll.clientHeight));
-    bNote.textContent = `${nfInt(visibleBuildings.length)} dari ${nfInt(ctx.buildings.count)} bangunan${mr ? `, kedalaman tahun ${mr.year}` : ''}`;
-    vheadYear.textContent = mr ? `Kedalaman ${mr.year} (m)` : 'Kedalaman (m)';
+    bNote.textContent = `${showAll ? '' : 'Terdampak: '}${nfInt(visibleBuildings.length)} dari ${nfInt(ctx.buildings.count)} bangunan${mr ? `, kedalaman tahun ${mr.year}` : ''}`;
+    for (const { b, c } of bHeadBtns) {
+      const lab = c.key === 'dep' && mr ? `Kedalaman ${mr.year} (m)` : c.label;
+      b.textContent = `${lab}${bSortKey === c.key ? (bSortDir === 'asc' ? ' ▴' : ' ▾') : ''}`;
+      (b.parentElement as HTMLElement).setAttribute('aria-sort', bSortKey === c.key ? (bSortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+    }
     bRows();
   }
   function bRows(): void {
@@ -279,23 +348,20 @@ export function initData(root: HTMLElement, ctx: DataCtx): { onShow(): void } {
     const frag = document.createDocumentFragment();
     for (let j = start; j < end; j++) {
       const i = visibleBuildings[j];
-      const cell = ctx.buildings.cell[i];
+      const d = bDepth(i, mr?.depth ?? null);
       const b = el('button', 'vrow'); b.type = 'button'; b.style.top = `${j * ROW_H}px`;
-      const d = mr ? mr.depth[cell] : null;
       const kn = kelName.get(ctx.buildings.kel[i]) ?? `Kelurahan ${ctx.buildings.kel[i]}`;
       const z0 = ctx.attrs && ctx.attrs.z0Cm[i] !== -32768 ? nfDec(ctx.attrs.z0Cm[i] / 100) : NONE;
-      const v = ctx.attrs && ctx.attrs.vMm[i] !== -32768 ? nfInt(ctx.attrs.vMm[i]) : NONE;
+      const h = hOf(i);
+      const hTxt = h === null ? NONE : `${nfDec(h, 1)} ${geom ? HEIGHT_SRC_LABEL[geom.heightSrc[i]] : ''}`;
       const dep = d === null ? '…' : d > 0 ? nfDec(d / 100) : 'kering';
-      b.append(el('span', undefined, nfInt(i + 1)), el('span', undefined, kn), el('span', undefined, z0), el('span', undefined, v), el('span', undefined, dep));
+      const id = geom ? buildingId(geom, i) : String(i + 1);
+      b.append(el('span', undefined, id), el('span', undefined, kn), el('span', undefined, hTxt), el('span', undefined, z0), el('span', undefined, dep));
       const cl = el('span', 'cls');
       if (d !== null && d > 0) { const k = depthClassOf(d); const sw = el('i', 'sw'); sw.style.background = `var(${CLS_VAR[k]})`; cl.append(sw, CLS_TXT[k]); } else cl.append(d === null ? '…' : 'tidak tergenang');
       b.append(cl);
-      b.setAttribute('aria-label', `Bangunan ${i + 1}, ${kn}, kedalaman ${dep}. Terbang ke bangunan di Peta 3D`);
-      b.addEventListener('click', () => {
-        const [lon, lat] = cellCentreLonLat(cell, AOI, dem!.header.width, dem!.header.height);
-        location.hash = '#/peta';
-        ctx.flyTo(lon, lat);
-      });
+      b.setAttribute('aria-label', `Bangunan ${id}, ${kn}, kedalaman ${dep}. Terbang ke bangunan di Peta 3D`);
+      b.addEventListener('click', () => { location.hash = '#/peta'; ctx.flyToBuilding(i); });
       frag.append(b);
     }
     vspacer.replaceChildren(frag);
@@ -309,23 +375,11 @@ export function initData(root: HTMLElement, ctx: DataCtx): { onShow(): void } {
       const opts = [...kelName].filter(([k]) => perKel[k] > 0).sort((x, y) => x[1].localeCompare(y[1], 'id'));
       for (const [k, n] of opts) bKelSel.append(new Option(n, String(k)));
     }
+    syncClsOptions();
     box.append(bTools, vlist);
     tabBtns.get('bang')!.cnt.textContent = nfInt(ctx.buildings.count);
     queueMicrotask(bFilter);
     return box;
-  }
-  function bangCsv(): string {
-    if (!ctx.buildings) return '';
-    const mr = mapResults.get();
-    const rows: (string | number | null)[][] = [];
-    for (const i of visibleBuildings) {
-      const cell = ctx.buildings.cell[i];
-      const d = mr ? mr.depth[cell] : null;
-      rows.push([i + 1, kelName.get(ctx.buildings.kel[i]) ?? ctx.buildings.kel[i],
-        ctx.attrs && ctx.attrs.z0Cm[i] !== -32768 ? ctx.attrs.z0Cm[i] / 100 : NONE, ctx.attrs && ctx.attrs.vMm[i] !== -32768 ? ctx.attrs.vMm[i] : NONE,
-        d === null ? '' : d > 0 ? d / 100 : 0, d !== null && d > 0 ? CLS_TXT[depthClassOf(d)] : 'tidak tergenang']);
-    }
-    return toCsv(['no', 'kelurahan', 'z0_m', 'v_mm_per_thn', `kedalaman_${mr?.year ?? ''}_m`, 'kelas'], rows);
   }
 
   // ================= Dataset =================
@@ -365,7 +419,8 @@ export function initData(root: HTMLElement, ctx: DataCtx): { onShow(): void } {
   }
 
   csvBtn.addEventListener('click', () => {
-    const f = { kel: ['kelurahan', kelCsv], ruas: ['ruas_struktur', ruasCsv], bang: ['bangunan', bangCsv], data: ['dataset', dataCsv] } as const;
+    const f = { kel: ['kelurahan', kelCsv], ruas: ['ruas_struktur', ruasCsv], data: ['dataset', dataCsv] } as const;
+    if (tab === 'bang') return;
     const [name, fn] = f[tab];
     download(`selaras_${name}.csv`, fn());
   });
@@ -385,7 +440,7 @@ export function initData(root: HTMLElement, ctx: DataCtx): { onShow(): void } {
       kelHead(); kelBody();
       panel.append(kelTools, kelWrap, kelFoot);
     } else if (tab === 'ruas') panel.append(ruasView());
-    else if (tab === 'bang') { panel.append(bangView()); csvBtn.disabled = !ctx.buildings; }
+    else if (tab === 'bang') { panel.append(bangView()); csvBtn.disabled = true; }
     else panel.append(dataView());
   }
 

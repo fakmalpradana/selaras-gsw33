@@ -52,6 +52,7 @@ describe('filterBuildings / window', () => {
     expect(Array.from(filterBuildings(cell, kel, depth, 'c1', -1))).toEqual([1]);
     expect(Array.from(filterBuildings(cell, kel, depth, 'c2', -1))).toEqual([3, 4]);
     expect(Array.from(filterBuildings(cell, kel, depth, 'dry', -1))).toEqual([2]);
+    expect(Array.from(filterBuildings(cell, kel, depth, 'wet', -1))).toEqual([0, 1, 3, 4]);
     expect(Array.from(filterBuildings(cell, kel, depth, 'c2', 3))).toEqual([4]);
     expect(Array.from(filterBuildings(cell, kel, null, 'c2', 2))).toEqual([2, 3]);
   });

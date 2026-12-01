@@ -34,18 +34,27 @@ export interface GswPanel {
   wallsToggle: HTMLInputElement;
   hint: HTMLElement;
   indBox: HTMLElement;
+  /** Transient message on the map itself (visible even when the control sheet is folded away on phones). */
+  toast(text: string): void;
 }
 export interface ExposureCounts { lt03: number; m03to1: number; gt1: number; total: number }
 /** DOM hooks for the exposure module (T11). */
 export interface ExposurePanel {
+  /** "Bangunan LOD1" layer toggle (3D buildings on the map). */
   toggle: HTMLInputElement;
+  /** Sub-option: show only the flooded buildings. */
+  wetOnly: HTMLInputElement;
+  /** "Unduh bangunan terdampak" buttons (CSV / GeoJSON). */
+  exportCsv: HTMLButtonElement;
+  exportGeo: HTMLButtonElement;
+  /** Short status line of the LOD1 layer (building / zoom hint). */
+  setLod1Status(text: string): void;
   /** null = unknown / not computed. */
   setCounts(c: ExposureCounts | null, busy: boolean): void;
   /** Compare mode: counts are for the run WITH GSW. */
   setCompare(on: boolean): void;
   setPopulation(text: string): void;
   setNote(text: string): void;
-  setDebug(text: string): void;
 }
 /** DOM hooks for the cross-section profile (T13). */
 export interface ProfilePanel {
@@ -69,9 +78,11 @@ export interface GaugeValues {
   overtopped: boolean;
 }
 export interface LayerToggles {
-  vel: HTMLInputElement; demsrc: HTMLInputElement;
-  /** Show a toggle row only when its renderer works (vel, demsrc). */
-  reveal(id: 'vel' | 'demsrc'): void;
+  vel: HTMLInputElement; aoi: HTMLInputElement;
+  /** Show a toggle row only when its renderer works (vel, aoi). */
+  reveal(id: 'vel' | 'aoi'): void;
+  /** Status badge of the AOI layer, taken from aoi_boundary.geojson properties. */
+  setAoiStatus(status: BadgeStatus): void;
   legendHost: HTMLElement;
 }
 export interface Layout {
@@ -136,7 +147,7 @@ const isFormField = (t: EventTarget | null): boolean => t instanceof HTMLElement
 
 /** Status of a layer id (datasets.json), "Belum ada data" when absent or when its file failed to load. */
 export function layerStatus(a: Assets | null, id: string): BadgeStatus {
-  if (id === 'buildings') return a?.buildings ? a.buildings.index.status : 'Belum ada data';
+  if (id === 'buildings' || id === 'buildings_dcktrp') return a?.buildings ? a.buildings.index.status : 'Belum ada data';
   return resolveLayers(a).find((l) => l.id === id)?.status ?? 'Belum ada data';
 }
 
@@ -275,7 +286,13 @@ export function buildLayout(root: HTMLElement): Layout {
   for (const [v, t] of [['--d1', 'kurang dari 0,3 m'], ['--d2', '0,3–1 m'], ['--d3', 'lebih dari 1 m']] as const) {
     const r = el('span', 'row'); const sw = el('span', 'sw'); sw.style.background = `var(${v})`; r.append(sw, t); legendOv.append(r);
   }
-  const legendStatus = el('span'); legendOv.append(legendStatus);
+  const bldLegend = el('div'); bldLegend.hidden = true; bldLegend.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+  bldLegend.append(el('b', undefined, 'Bangunan LOD1'));
+  for (const [bg, t] of [['color-mix(in srgb, var(--s2) 70%, var(--muted))', 'kering'], ['var(--bld-1)', 'tergenang kurang dari 0,3 m'], ['var(--bld-2)', 'tergenang 0,3–1 m'], ['var(--bld-3)', 'tergenang lebih dari 1 m']] as const) {
+    const r = el('span', 'row'); const sw = el('span', 'sw'); sw.style.background = bg; r.append(sw, t); bldLegend.append(r);
+  }
+  bldLegend.append(el('span', 'credit', 'Tapak Nyata; tinggi Indikatif.'));
+  const legendStatus = el('span'); legendOv.append(legendStatus, bldLegend);
   const layerLegendHost = el('div'); layerLegendHost.style.cssText = 'display:flex;flex-direction:column;gap:6px';
   legendOv.append(layerLegendHost);
   // zoom
@@ -297,11 +314,18 @@ export function buildLayout(root: HTMLElement): Layout {
   const datumNote = el('p', 'muted small', ''); const profInfo = el('p', 'muted small', '');
   drawer.append(dHead, dBox, datumNote, profInfo);
   new MutationObserver(() => mapWrap.classList.toggle('has-drawer', !drawer.hidden)).observe(drawer, { attributes: true, attributeFilter: ['hidden'] });
-  mapWrap.append(gauge, zoomBox, legendOv, drawer);
+  const toastEl = el('div', 'ov maptoast'); toastEl.hidden = true; toastEl.setAttribute('role', 'status');
+  let toastTimer: number | undefined;
+  const toast = (text: string): void => {
+    toastEl.textContent = text; toastEl.hidden = false;
+    window.clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, 5000);
+  };
+  const credit = el('span', 'credit', 'Tapak bangunan © Dinas CKTRP DKI Jakarta'); legendOv.append(credit);
+  mapWrap.append(gauge, zoomBox, legendOv, drawer, toastEl);
 
   // ---- inspector ----
   const inspBox = el('div', 'readout');
-  inspBox.append(el('p', 'field-note', 'Klik peta untuk melihat elevasi tanah Z_g, kedalaman, laju turun dan sumber DEM di titik itu.'));
+  inspBox.append(el('p', 'field-note', 'Klik peta untuk melihat elevasi tanah Z_g, kedalaman, laju turun dan bangunan di titik itu.'));
   const profBtn = el('button', 'btn btn-ghost', 'Buat profil melintang'); profBtn.type = 'button';
   const profHint = el('p', 'field-note', 'Klik tombol, lalu klik 2 titik di globe (laut ke darat).');
   const profWrap = withM('zg', el('div')); profWrap.style.cssText = 'display:flex;flex-direction:column;gap:8px'; profWrap.append(profBtn, profHint);
@@ -313,7 +337,9 @@ export function buildLayout(root: HTMLElement): Layout {
   const floodToggle = el('input'); floodToggle.type = 'checkbox'; floodToggle.checked = true;
   const buildingsToggle = el('input'); buildingsToggle.type = 'checkbox';
   const velToggle = el('input'); velToggle.type = 'checkbox';
-  const demToggle = el('input'); demToggle.type = 'checkbox';
+  const aoiToggle = el('input'); aoiToggle.type = 'checkbox'; aoiToggle.checked = true;
+  const wetOnlyToggle = el('input'); wetOnlyToggle.type = 'checkbox';
+  buildingsToggle.addEventListener('change', () => { bldLegend.hidden = !buildingsToggle.checked; });
   const wallsToggle = el('input'); wallsToggle.type = 'checkbox'; wallsToggle.checked = true;
   const layerRows = new Map<string, { row: HTMLLabelElement; slot: HTMLElement }>();
   const mkLayer = (id: string, text: string, input: HTMLInputElement, hidden = false): HTMLLabelElement => {
@@ -321,13 +347,17 @@ export function buildLayout(root: HTMLElement): Layout {
     const slot = el('span'); slot.style.marginLeft = 'auto';
     row.append(input, el('span', undefined, text), slot);
     row.hidden = hidden; layerRows.set(id, { row, slot });
-    const m = ({ flood: 'flood', buildings: 'exposure', vel: 'zg', demsrc: 'limitations', walls: 'crest' } as Record<string, string>)[id];
+    const m = ({ flood: 'flood', buildings: 'exposure', vel: 'zg', aoi: 'limitations', walls: 'crest' } as Record<string, string>)[id];
     if (m) row.dataset.methods = m;
     return row;
   };
+  const lod1Sub = el('div', 'lyr-sub');
+  const wetOnlyLbl = el('label', 'check'); wetOnlyLbl.append(wetOnlyToggle, el('span', undefined, 'hanya yang tergenang'));
+  const lod1Status = el('p', 'field-note', 'Tampil saat kamera lebih rendah dari sekitar 15 km. Tapak Nyata, tinggi Indikatif.');
+  lod1Sub.append(wetOnlyLbl, lod1Status);
   const layersGrp = group('Lapisan',
-    mkLayer('flood', 'Genangan', floodToggle), mkLayer('buildings', 'Bangunan terdampak', buildingsToggle),
-    mkLayer('vel', 'Laju turun InSAR', velToggle, true), mkLayer('demsrc', 'Sumber DEM (DTM / DEMNAS)', demToggle, true),
+    mkLayer('flood', 'Genangan', floodToggle), mkLayer('buildings', 'Bangunan LOD1', buildingsToggle), lod1Sub,
+    mkLayer('vel', 'Laju turun InSAR', velToggle, true), mkLayer('aoi', 'Batas AOI', aoiToggle, true),
     mkLayer('walls', 'Ruas struktur', wallsToggle));
   sec(layersGrp, 'lapisan');
   insp.append(layersGrp);
@@ -338,7 +368,7 @@ export function buildLayout(root: HTMLElement): Layout {
   const expCmp = el('span');
   const expGrid = el('div', 'cntgrid');
   const expDd: Record<string, HTMLElement> = {};
-  const CLS: [keyof ExposureCounts, string, string | null][] = [['lt03', 'kurang dari 0,3 m', '--d1'], ['m03to1', '0,3–1 m', '--d2'], ['gt1', 'lebih dari 1 m', '--d3'], ['total', 'Total', null]];
+  const CLS: [keyof ExposureCounts, string, string | null][] = [['lt03', 'kurang dari 0,3 m', '--bld-1'], ['m03to1', '0,3–1 m', '--bld-2'], ['gt1', 'lebih dari 1 m', '--bld-3'], ['total', 'Total', null]];
   for (const [k, l, v] of CLS) {
     const lab = el('span', k === 'total' ? 'k tot' : 'k');
     if (v) { const sw = el('span', 'sw'); sw.style.background = `var(${v})`; lab.append(sw); }
@@ -346,20 +376,23 @@ export function buildLayout(root: HTMLElement): Layout {
     const dd = el('b', k === 'total' ? 'tot' : undefined, '—'); expGrid.append(lab, dd); expDd[k] = dd;
   }
   const popP = el('p', 'field-note', 'Penduduk terpapar: belum ada data.');
-  const expNote = el('p', 'field-note', 'Footprint OSM (Indikatif, kelengkapan bervariasi). Bangunan sisi Bekasi (kel 0) ikut dihitung, tanpa data penduduk. Tergenang bila d di centroid > 0 (METHODS §5).');
-  const expDebug = el('p', 'field-note mono', '');
-  expWrap.append(expTitle, expCmp, expGrid, popP, expNote, expDebug);
+  const expNote = el('p', 'field-note', 'Tapak: Dinas CKTRP DKI Jakarta (Nyata). Tinggi: BHM, lalu OHM, lalu DSM−DTM (Indikatif; hanya visualisasi, tidak masuk hitungan genangan). Bangunan tanpa tinggi tercatat digambar datar. Tergenang bila d di centroid > 0 (METHODS §5).');
+  const expBtns = el('div', 'btnrow'); expBtns.dataset.methods = 'exposure'; expBtns.style.flexDirection = 'column'; expBtns.style.alignItems = 'stretch';
+  const expCsv = el('button', 'btn small', 'Unduh bangunan terdampak (CSV)'); expCsv.type = 'button';
+  const expGeo = el('button', 'btn small', 'Unduh bangunan terdampak (GeoJSON)'); expGeo.type = 'button';
+  expBtns.append(expCsv, expGeo);
+  expWrap.append(expTitle, expCmp, expGrid, popP, expBtns, expNote);
   expCmp.hidden = true;
   insp.append(expWrap);
   const exposure: ExposurePanel = {
-    toggle: buildingsToggle,
+    toggle: buildingsToggle, wetOnly: wetOnlyToggle, exportCsv: expCsv, exportGeo: expGeo,
+    setLod1Status(t) { lod1Status.textContent = t; },
     setCounts(c, busy) {
       for (const [k] of CLS) expDd[k].textContent = c === null ? '—' : `${nf0(c[k])}${busy ? ' …' : ''}`;
     },
     setCompare(on) { expCmp.hidden = !on; expCmp.textContent = on ? 'Mode bandingkan: hitungan untuk skenario dengan GSW.' : ''; expCmp.className = 'field-note'; },
     setPopulation(t) { popP.textContent = t.endsWith('.') ? t : `${t}.`; },
     setNote(t) { expNote.textContent = t; },
-    setDebug(t) { expDebug.textContent = t; },
   };
 
   // freeboard per segment + technical details
@@ -383,7 +416,7 @@ export function buildLayout(root: HTMLElement): Layout {
   addRow('zg', 'Z_g rata-rata sel darat', 'zg'); addRow('velnd', 'Basah, v nodata', 'zg');
   const zgNote = el('p', 'field-note', 'Z_g rata-rata = rerata Z_g(t) semua sel darat (bukan laut, bukan nodata) di AOI. Sel v nodata dihitung v = 0 (penurunan tidak diketahui).');
   const valNote = withM('validation', el('p', 'field-note', 'Hasil = genangan potensial (bathtub terkoneksi), belum divalidasi terhadap lokasi rob yang dilaporkan.'));
-  const limNote = withM('limitations', el('p', 'field-note', 'Tanpa hujan, banjir sungai, drainase, pompa, gelombang. DEM Sintetis (DTM tanpa ikatan MSL + DEMNAS di luar DKI): tidak layak untuk keputusan rob.'));
+  const limNote = withM('limitations', el('p', 'field-note', 'Tanpa hujan, banjir sungai, drainase, pompa, gelombang. DEM Sintetis (hanya DTM 1,5 m DKI, tanpa ikatan MSL): tidak layak untuk keputusan rob. Hasil hanya berlaku di dalam batas AOI prototipe.'));
   const layerList = el('ul', 'layers');
   const missing = el('ul', 'missing');
   const badgeKey = el('div'); badgeKey.style.cssText = 'display:flex;flex-direction:column;gap:4px;font-size:12px';
@@ -415,7 +448,7 @@ export function buildLayout(root: HTMLElement): Layout {
     for (const l of resolveLayers(a)) { const li = el('li'); li.append(el('span', undefined, l.label), createBadge(l.status)); layerList.append(li); }
     missing.replaceChildren();
     for (const r of a?.records.filter((x) => !x.ok) ?? []) {
-      const optional = r.id === 'structures' || r.id === 'population';
+      const optional = r.id === 'structures' || r.id === 'population' || r.id === 'aoi_boundary' || r.id === 'buildings_geom';
       const li = el('li', optional ? 'muted' : 'warn', optional ? `${r.id}: belum ada (opsional)` : `${r.id}: tidak tersedia`);
       if (r.error) li.title = r.error;
       missing.append(li);
@@ -427,7 +460,16 @@ export function buildLayout(root: HTMLElement): Layout {
   function setAssets(a: Assets): void {
     renderLayerLists(a);
     const chip = (id: string, ds: string): void => { const slot = layerRows.get(id)!.slot; slot.replaceChildren(createBadge(layerStatus(a, ds))); };
-    chip('flood', 'dem'); chip('buildings', 'buildings'); chip('vel', 'vel'); chip('demsrc', 'dem_source');
+    chip('flood', 'dem'); chip('vel', 'vel');
+    // Buildings: two badges, footprint and height, from the buildings_geom.json header (fallback: datasets.json status).
+    {
+      const hdr = a.buildingsGeom?.header;
+      const fb = layerStatus(a, 'buildings_dcktrp');
+      const mk = (label: string, st: string | undefined): HTMLElement => { const b = createBadge((st as BadgeStatus) ?? fb); b.textContent = `${label} · ${b.textContent}`; return b; };
+      const slot = layerRows.get('buildings')!.slot;
+      slot.style.cssText = 'margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px';
+      slot.replaceChildren(mk('Tapak', hdr?.status_footprint), mk('Tinggi', hdr?.status_height));
+    }
     if (a.datasets?.some((d) => d.id === 'structures')) chip('walls', 'structures');
     legendStatus.replaceChildren(createBadge(layerStatus(a, 'dem')));
     const tide = a.tide as { levels_m?: Record<string, number> } | undefined;
@@ -561,13 +603,14 @@ export function buildLayout(root: HTMLElement): Layout {
 
   return {
     cesiumHost, mapWrap, setAssets, rob, exposure,
-    gsw: { structBox, drawBtn, exportBtn, uploadInput, wallsToggle, hint: gswHint, indBox: gswInd },
+    gsw: { structBox, drawBtn, exportBtn, uploadInput, wallsToggle, hint: gswHint, indBox: gswInd, toast },
     profile: { btn: profBtn, hint: profHint, drawer, canvas: profCanvas, datumSelect, datumNote, info: profInfo, closeBtn: profClose },
     views: viewEls,
     gauge: gaugeApi, timeline: timelineApi, inspector: { box: inspBox },
     layers: {
-      vel: velToggle, demsrc: demToggle, legendHost: layerLegendHost,
+      vel: velToggle, aoi: aoiToggle, legendHost: layerLegendHost,
       reveal(id) { layerRows.get(id)!.row.hidden = false; },
+      setAoiStatus(st) { layerRows.get('aoi')!.slot.replaceChildren(createBadge(st)); },
     },
     zoom: { in: zIn, out: zOut, home: zHome },
     openUpload: () => uploadInput.click(),

@@ -217,7 +217,7 @@ export function initSummary(root: HTMLElement, ctx: SummaryCtx): { onShow(): voi
       `<div class="legrow" data-methods="flood"><span><i class="sw" style="background:var(--d1)"></i>kurang dari 0,3 m</span><span><i class="sw" style="background:var(--d2)"></i>0,3–1 m</span><span><i class="sw" style="background:var(--d3)"></i>lebih dari 1 m</span>${chip(st.area)}</div></figure></section>` +
       `<section class="grid2 even"><div class="sec"><h2 data-methods="zg">Apa yang mendorong genangan 2100</h2>${drv}</div>` +
       `<div class="sec"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><h2 data-methods="exposure">Kelurahan paling terdampak, ${s.year}</h2><a href="#/data" class="small" style="font-weight:600">Semua kelurahan</a></div>` +
-      `<div class="small muted">Bangunan tergenang (OSM, ${chip(st.bld)})</div>${kelHtml}</div></section>` +
+      `<div class="small muted">Bangunan tergenang (Dinas CKTRP, ${chip(st.bld)})</div>${kelHtml}</div></section>` +
       `<footer class="pagefoot"><span>Arti status:</span>${chip('Nyata')}<span>data terukur dengan sumber</span>${chip('Indikatif')}<span>sumber terbuka, belum diverifikasi lapangan</span>${chip('Sintetis')}<span>asumsi atau tanpa ikatan datum</span></footer>`;
 
     const slot = page.querySelector<HTMLElement>('[data-slot="mini"]')!;

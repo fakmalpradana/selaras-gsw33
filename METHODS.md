@@ -30,7 +30,7 @@ $$Z_g(x,t) = Z_g(x,t_d) + v(x)\,g(t)$$
 
 | Simbol | Arti | Default / sumber |
 | --- | --- | --- |
-| Z_g(x, t_d) | elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta | `dem.bin` (header `epoch`); bila `epoch` null (DEMNAS/DTM tanpa epoch), t_d = parameter pengguna, default t_d = t0 = 2026 (asumsi: DEM mewakili kondisi 2026; penurunan sebelum 2026 tidak dihitung), status Sintetis |
+| Z_g(x, t_d) | elevasi DTM pada epoch akuisisi t_d, diikat ke MSL Jakarta | `dem.bin` (header `epoch`); bila `epoch` null (DTM tanpa epoch), t_d = parameter pengguna, default t_d = t0 = 2026 (asumsi: DEM mewakili kondisi 2026; penurunan sebelum 2026 tidak dihitung), status Sintetis |
 | v(x) | kecepatan vertikal (m/thn, negatif = turun) | `vel.bin`, InSAR 3D 2014–2025 [lapadat2025] |
 | g(t) | fungsi waktu menurut skenario | lihat bawah |
 
@@ -79,13 +79,14 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 - Bangunan tergenang bila d di centroid > 0. Kelas: < 0,3 m; 0,3–1 m; > 1 m.
 - Penduduk kelurahan/desa dibagi ke bangunan ∝ luas footprint (dasimetrik). Terpapar = Σ porsi bangunan tergenang. Estimasi.
 - Kelurahan/desa yang terpotong batas AOI: penduduk di dalam AOI = pop × (luas kelurahan ∩ AOI / luas kelurahan), asumsi kepadatan seragam per luas; porsi bangunan dinormalisasi atas bangunan di dalam AOI (`aoi_area_frac` di `buildings_kel.json`).
-- Tinggi bangunan hanya dari atribut `height` OSM; tanpa nilai default per lantai (tinggi tidak dipakai dalam perhitungan genangan).
+- Sumber footprint: tapak bangunan Dinas Cipta Karya, Tata Ruang dan Pertanahan (CKTRP) DKI Jakarta (status Nyata); bangunan dipakai bila centroid berada di sel darat valid di dalam batas AOI prototipe. AOI untuk `aoi_area_frac` = himpunan sel grid valid (darat ber-DTM dan laut); `aoi_boundary.geojson` adalah versi sederhana (toleransi 20 m, lubang < 1 ha dibuang) hanya untuk tampilan dan validasi titik GSW.
+- Tinggi bangunan (LOD1, status Indikatif), urutan prioritas atribut: BHM_mean, lalu OHM_mean, lalu DSM_mean − elevasi tanah (DTM_mean atribut, atau rerata DTM 1,5 m di bawah footprint). Bila sumber prioritas tertinggi yang tersedia bernilai ≤ 0 atau > 300 m (atau < 0,05 m setelah pembulatan ke dm), tinggi dianggap tidak tercatat tanpa beralih ke sumber berikutnya; tanpa nilai default. Tinggi hanya untuk visualisasi, tidak dipakai dalam perhitungan genangan.
 
 <!-- id: validation -->
 ## 6. Validasi dan sensitivitas
 
 - Peta 2026 (HAT) vs lokasi rob/kebocoran tanggul yang dilaporkan (Marunda Pulo, Kalibaru, Muara Baru). v1: Sentinel-1 + BPBD.
-- Sensitivitas: 4 vs 8 tetangga; DTM vs DEMNAS; SSP p17/p50/p83; tiga skenario penurunan tanah.
+- Sensitivitas: 4 vs 8 tetangga; SSP p17/p50/p83; tiga skenario penurunan tanah.
 - Uji unit: cekungan tertutup tidak tergenang; celah 1 sel → belakang tergenang.
 
 <!-- id: limitations -->
@@ -95,7 +96,7 @@ $$\text{wet}(x,t) \iff Z_g(x,t) < WL(t) \;\wedge\; x \leadsto \text{laut melalui
 2. Tidak ada gelombang dan storm surge dinamis; η adalah parameter.
 3. Ekstrapolasi InSAR sampai 2100 bergantung kebijakan air tanah; ketidakpastian membesar setelah 2050.
 4. Trase GSW indikatif, bukan desain resmi.
-5. Hasil hanya sebaik DTM. `dem.bin` memakai DTM 1,5 m DKI (bare-earth, hydro-enforced + jalan; datum ortometrik, geoid belum dikonfirmasi, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) yang dirata-rata ke 10 m; di luar cakupan DTM (Bekasi/Tarumajaya) dipakai DEMNAS (resolusi ~8 m, model permukaan, tanpa ikatan MSL). Sumber per sel di `dem_source.bin`. Selisih median DTM−DEMNAS di seluruh sel tumpang-tindih (−0,74 m, di `dem.json`) mencerminkan model permukaan vs bare-earth (bangunan, vegetasi), bukan pergeseran datum; di pita 200 m sepanjang sambungan (darat, non-reklamasi) median elevasi DEMNAS 1,40 m vs DTM 1,25 m, sehingga tidak ada koreksi yang diterapkan. Status keseluruhan Sintetis; tidak layak untuk keputusan rob. Daratan reklamasi yang lebih baru dari DEMNAS masih bernilai muka laut DEMNAS; sel darat bersumber DEMNAS (menurut garis pantai OSM) dengan elevasi ≤ batas atas pita muka laut DEMNAS (median + 3·1,4826·MAD elevasi sel laut DEMNAS) dijadikan nodata dan luasnya dilaporkan. Sel bersumber DTM tidak terkena aturan ini.
+5. Hasil hanya sebaik DTM. `dem.bin` memakai hanya DTM 1,5 m DKI (bare-earth, hydro-enforced + jalan; datum ortometrik, geoid belum dikonfirmasi, tanpa ikatan ke MSL Jakarta, epoch tidak tercatat) yang dirata-rata ke 10 m, tanpa pengisian dari DEM lain. Sel darat tanpa DTM (sisi Bekasi/Tarumajaya) berada di luar AOI; batas area yang dihitung digambar sebagai batas AOI prototipe. Status keseluruhan Sintetis; tidak layak untuk keputusan rob.
 
 ## Referensi
 

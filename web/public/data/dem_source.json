@@ -1,6 +1,6 @@
 {
  "name": "dem_source",
- "width": 1555,
+ "width": 926,
  "height": 1113,
  "origin_x": 709130,
  "origin_y": 9328700,
@@ -11,6 +11,6 @@
  "nodata": null,
  "vertical_datum": "MSL_UHSLC161_unverified",
  "epoch": null,
- "source": "Per-cell provenance of dem.bin: 1 = DTM 1.5 m averaged to 10 m, 2 = DEMNAS fill, 0 = none (no data, or DEMNAS reclaimed-land nodata per METHODS 7.5)",
+ "source": "Per-cell provenance of dem.bin: 1 = DTM 1.5 m DKI averaged to 10 m (the only source), 0 = none (no DTM data; outside the AOI if land)",
  "status": "Sintetis"
 }

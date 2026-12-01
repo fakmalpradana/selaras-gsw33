@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const OUT = '../docs/screenshots';
-const TEST_LINE = [[106.93, -6.105], [106.96, -6.10], [106.99, -6.105]]; // TEST ONLY
+const TEST_LINE = [[106.93, -6.105], [106.95, -6.10], [106.965, -6.105]]; // TEST ONLY
 const TEST_CREST0_M = '3'; // TEST ONLY
 const TEST_START_YEAR = '2027'; // TEST ONLY
 const TEST_END_YEAR = '2030'; // TEST ONLY

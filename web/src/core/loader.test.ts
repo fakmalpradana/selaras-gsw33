@@ -24,7 +24,7 @@ describe('loader', () => {
   });
   it('records missing files without throwing', async () => {
     const a = await loadAssets(async () => resp('', false));
-    expect(a.records.length).toBe(9);
+    expect(a.records.length).toBe(10);
     expect(a.records.every((r) => !r.ok)).toBe(true);
   });
   it('treats HTML fallback as missing and validates real methods.json', async () => {

@@ -1,7 +1,8 @@
 // Rob module controller: wires state -> flood worker -> Cesium imagery (themed depth palette) + indicators + shared results.
 // The area-vs-year series and the reference-year numbers live in modules/analysis.
 import { Rectangle, SingleTileImageryProvider, SplitDirection, type ImageryLayer, type Viewer } from 'cesium';
-import { AOI } from '../../core/aoi';
+import { gridWarp } from '../../core/aoi';
+import { warpRgba, type Warp } from '../../core/geo';
 import type { Assets } from '../../core/loader';
 import { store } from '../../state';
 import type { RobPanel } from '../../ui/layout';
@@ -11,6 +12,7 @@ import { registry } from '../gsw/registry';
 import type { ExposureController } from '../exposure';
 import { createSplitDivider } from '../gsw/compare';
 import { FloodClient } from './client';
+import { floodOpacity } from './opacity';
 import { mapResults } from './results';
 import { computeIndicators, defaultTideLevel, depthToRgba, makeParamsFor, paletteFromHex, type SlrJson } from './logic';
 
@@ -21,7 +23,8 @@ const SWAP_TIMEOUT_MS = 500;
 class DepthLayer {
   private canvas = document.createElement('canvas');
   private cctx: CanvasRenderingContext2D;
-  private img: ImageData;
+  private img: ImageData; // lon/lat-space image (warped from the UTM grid)
+  private cells: Uint8ClampedArray; // RGBA per grid cell, before the warp
   private layer: ImageryLayer | null = null;
   private pending: ImageryLayer | null = null; // incoming layer, kept hidden-behind-old until drawn
   private cancelWait: (() => void) | null = null;
@@ -30,10 +33,13 @@ class DepthLayer {
   private recolorQueued = false; // a theme change arrived while a show was in flight
   private last: { depth: Int16Array; split: SplitDirection } | null = null;
   visible = true;
-  constructor(private viewer: Viewer, private rect: Rectangle, W: number, H: number) {
-    this.canvas.width = W; this.canvas.height = H;
+  private rect: Rectangle;
+  constructor(private viewer: Viewer, private warp: Warp, W: number, H: number) {
+    this.rect = Rectangle.fromDegrees(warp.rect.west, warp.rect.south, warp.rect.east, warp.rect.north);
+    this.canvas.width = warp.width; this.canvas.height = warp.height;
     this.cctx = this.canvas.getContext('2d')!;
-    this.img = this.cctx.createImageData(W, H);
+    this.img = this.cctx.createImageData(warp.width, warp.height);
+    this.cells = new Uint8ClampedArray(W * H * 4);
   }
   /** Resolves true once this call's raster is drawn and swapped in; false when superseded by a newer show()/clear(). */
   async show(depth: Int16Array, split: SplitDirection): Promise<boolean> {
@@ -49,7 +55,8 @@ class DepthLayer {
   }
   private async showInner(depth: Int16Array, split: SplitDirection): Promise<boolean> {
     this.last = { depth, split };
-    depthToRgba(depth, this.img.data, paletteFromHex(themeColors().depth)); // Siang / Malam ramp from the CSS tokens
+    depthToRgba(depth, this.cells, paletteFromHex(themeColors().depth)); // Siang / Malam ramp from the CSS tokens
+    warpRgba(this.cells, this.warp.lookup, this.img.data); // UTM grid -> lon/lat image (core/geo buildWarp)
     this.cctx.putImageData(this.img, 0, 0);
     const seq = ++this.seq;
     // toDataURL is synchronous and ~100x faster than toBlob here (toBlob queues behind rendering); no object URL to revoke.
@@ -61,6 +68,7 @@ class DepthLayer {
     const next = layers.addImageryProvider(prov);
     next.splitDirection = split;
     next.show = this.visible;
+    next.alpha = floodOpacity.get();
     this.pending = next;
     await this.whenDrawn();
     if (this.pending !== next) return false; // superseded while waiting; dropPending already removed it
@@ -93,6 +101,7 @@ class DepthLayer {
     if (this.inflight > 0) { this.recolorQueued = true; return; } // never cancel an in-flight layer; re-run after it is drawn
     void this.show(this.last.depth, this.last.split).catch(() => {});
   }
+  setAlpha(a: number): void { if (this.layer) this.layer.alpha = a; if (this.pending) this.pending.alpha = a; }
   setVisible(v: boolean): void { this.visible = v; if (this.layer) this.layer.show = v; if (this.pending) this.pending.show = v; }
   clear(): void {
     this.seq++;
@@ -121,12 +130,12 @@ export function initRob(viewer: Viewer, panel: RobPanel, assets: Assets, exposur
   const paramsFor = makeParamsFor(tide, slr, dem.header.epoch);
 
   // ---- map layer ----
-  const rect = Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north);
-  // NOTE: the grid is EPSG:32748; it is draped on the lon/lat AOI rectangle as an approximation. UTM grid north
-  // is not exactly geographic north, so edges skew by up to ~1 cell (10 m) across the AOI. No reprojection (no proj dep).
-  // GSW segments use the same affine mapping (modules/gsw/logic.ts lonLatToGrid) so walls and flood layer agree.
-  const mainLayer = new DepthLayer(viewer, rect, W, H);
-  const baseLayer = new DepthLayer(viewer, rect, W, H); // compare mode: left half, "tanpa GSW"
+  // The grid is EPSG:32748 (UTM 48S, rotated ~0.2 deg against lon/lat): it is warped through a lookup table built from the
+  // exact transverse Mercator (core/geo), so a cell is drawn where its building / GSW cells really are.
+  const warp = gridWarp();
+  const mainLayer = new DepthLayer(viewer, warp, W, H);
+  const baseLayer = new DepthLayer(viewer, warp, W, H); // compare mode: left half, "tanpa GSW"
+  floodOpacity.subscribe((a) => { mainLayer.setAlpha(a); baseLayer.setAlpha(a); viewer.scene.requestRender(); });
   const divider = createSplitDivider(viewer, viewer.container as HTMLElement);
   let baseClient: FloodClient | null = null; // lazily created; gets only non-gsw33 (existing) structures
   panel.floodToggle.addEventListener('change', () => { mainLayer.setVisible(panel.floodToggle.checked); baseLayer.setVisible(panel.floodToggle.checked); });

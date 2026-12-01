@@ -1,3 +1,4 @@
+import { lonLatToGrid } from '../../core/geo';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import {
@@ -76,10 +77,11 @@ describe('population (METHODS §5)', () => {
 
 describe('cell -> lon/lat', () => {
   it('cell centre maps inside bounds and is the inverse of col/row', () => {
-    const b = { west: 100, east: 110, south: -10, north: 0 };
-    const [lon, lat] = cellCentreLonLat(2 * 10 + 3, b, 10, 10); // col 3, row 2
-    expect(lon).toBeCloseTo(100 + 3.5, 9);
-    expect(lat).toBeCloseTo(0 - 2.5, 9);
+    const g = { originX: 709130, originY: 9328700, cellM: 10, width: 10, height: 10 };
+    const [lon, lat] = cellCentreLonLat(2 * 10 + 3, g); // col 3, row 2
+    const [col, row] = lonLatToGrid([lon, lat], g);
+    expect(col).toBeCloseTo(3.5, 6);
+    expect(row).toBeCloseTo(2.5, 6);
   });
 });
 

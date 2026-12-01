@@ -1,23 +1,24 @@
 [
  {
   "id": "dem",
-  "title": "DEM komposit (Z_g): DTM DKI 1,5 m + DEMNAS",
+  "title": "DEM (Z_g): DTM DKI 1,5 m (bare-earth, hydro-enforced + jalan)",
   "owner": null,
   "status": "Sintetis",
   "crs": "EPSG:32748",
   "vertical_datum": "MSL_UHSLC161_unverified",
   "epoch": null,
-  "resolution": "10 m (DTM 1,5 m 54.72% sel darat; DEMNAS ~8 m 45.28%, dirata-rata ke 10 m)",
+  "resolution": "10 m (DTM 1,5 m dirata-rata ke 10 m; 99.4% sel darat bernilai, sisanya di luar AOI)",
   "source_url": null,
   "licence": null,
   "files": [
    "dem.json",
    "dem.bin"
-  ]
+  ],
+  "used": true
  },
  {
   "id": "dem_source",
-  "title": "Sumber per sel DEM (0 tanpa data, 1 DTM, 2 DEMNAS)",
+  "title": "Sumber per sel DEM (0 tanpa data, 1 DTM DKI 1,5 m)",
   "owner": null,
   "status": "Sintetis",
   "crs": "EPSG:32748",
@@ -29,7 +30,8 @@
   "files": [
    "dem_source.json",
    "dem_source.bin"
-  ]
+  ],
+  "used": true
  },
  {
   "id": "sea",
@@ -45,7 +47,8 @@
   "files": [
    "sea.json",
    "sea.bin"
-  ]
+  ],
+  "used": true
  },
  {
   "id": "vel",
@@ -61,7 +64,8 @@
   "files": [
    "vel.json",
    "vel.bin"
-  ]
+  ],
+  "used": true
  },
  {
   "id": "vel_sigma",
@@ -77,7 +81,8 @@
   "files": [
    "vel_sigma.json",
    "vel_sigma.bin"
-  ]
+  ],
+  "used": true
  },
  {
   "id": "tide",
@@ -92,7 +97,8 @@
   "licence": null,
   "files": [
    "tide.json"
-  ]
+  ],
+  "used": true
  },
  {
   "id": "slr",
@@ -107,25 +113,33 @@
   "licence": null,
   "files": [
    "slr.json"
-  ]
+  ],
+  "used": true
  },
  {
-  "id": "buildings",
-  "title": "Footprint bangunan OSM (keterpaparan)",
-  "owner": "OpenStreetMap contributors",
+  "id": "buildings_dcktrp",
+  "title": "Tapak bangunan Dinas CKTRP DKI (keterpaparan, LOD1)",
+  "owner": "Dinas Cipta Karya, Tata Ruang dan Pertanahan (CKTRP) DKI Jakarta",
   "status": "Indikatif",
   "crs": "EPSG:32748",
   "vertical_datum": null,
-  "epoch": "Overpass 2026-11-26 (header buildings_index.json)",
-  "resolution": "186366 footprint; indeks ke sel grid AOI",
+  "epoch": null,
+  "resolution": "178183 footprint; indeks ke sel grid AOI",
   "source_url": null,
-  "licence": "ODbL",
+  "licence": "belum dikonfirmasi",
   "files": [
    "buildings_index.json",
    "buildings_index.bin",
    "buildings_attrs.bin",
-   "buildings_kel.json"
-  ]
+   "buildings_kel.json",
+   "buildings_geom.json",
+   "buildings_geom.bin",
+   "buildings_geom_idx.bin",
+   "buildings_meta.bin"
+  ],
+  "status_footprint": "Nyata",
+  "status_height": "Indikatif",
+  "used": true
  },
  {
   "id": "methods",
@@ -140,6 +154,7 @@
   "licence": null,
   "files": [
    "methods.json"
-  ]
+  ],
+  "used": true
  }
 ]

@@ -1,7 +1,10 @@
-"""T01b: DTM 1.5 m (DKI, hydro-enforced + roads) average-resampled to 10 m, DEMNAS fill elsewhere
--> AOI grid (dem.bin), per-cell source code (dem_source.bin) and sea mask (sea.bin).
+"""T01c: DTM 1.5 m (DKI, hydro-enforced + roads) average-resampled to 10 m -> AOI grid (dem.bin), per-cell
+source code (dem_source.bin), sea mask (sea.bin) and the computable-area polygon (aoi_boundary.geojson).
 
-No MSL tie point exists (DTM vertical is orthometric per catalog, geoid unconfirmed; DEMNAS datum unverified),
+DTM only (no DEMNAS fill). The grid starts as the contract grid (contracts/aoi.geojson) and is then cropped:
+land cells keep a value only where the DTM has data; the extent shrinks to the bounding box of the DTM-valid land,
+extended north to the contract's northern edge so the open sea stays connected to row 0 (flood BFS seeds).
+No MSL tie point exists (DTM vertical is orthometric per catalog, geoid unconfirmed),
 so: status "Sintetis", offset parameter default 0.0 m, epoch null (not documented).
 """
 import argparse
@@ -11,13 +14,14 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+import shapely
 from rasterio import features
 from rasterio.enums import Resampling
 from rasterio.transform import Affine
 from rasterio.warp import reproject
 from pyproj import Transformer
 from scipy import ndimage
-from shapely.geometry import LineString, Polygon, Point
+from shapely.geometry import LineString, Polygon, Point, shape, mapping
 from shapely.ops import polygonize, unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,8 +31,9 @@ NODATA = -32768
 DTM_NODATA = -32767
 DTM_PATH = Path(os.environ.get("SELARAS_DTM", "/Users/akmal/Documents/thesis/data/forcing-acquisition/data/static/"
                                "dem/jakarta/DTM_DKI_HYDRO_JALAN_1.5m.tif"))
-DEMNAS_PATH = RAW / "demnas" / "demnas_aoi_utm48s.tif"
-SRC_NONE, SRC_DTM, SRC_DEMNAS = 0, 1, 2
+SRC_NONE, SRC_DTM = 0, 1
+HOLE_MIN_M2 = 10_000.0  # 1 ha: smaller holes in aoi_boundary are filled
+SIMPLIFY_M = 20.0
 CRS = "EPSG:32748"
 
 
@@ -98,104 +103,114 @@ def build_sea(coast: np.ndarray, dem_cm: np.ndarray) -> np.ndarray:
     return np.isin(lab, north).astype(np.uint8)
 
 
-K_MAD = 3.0  # 3 robust sigmas (1.4826*MAD): ~99.7% of a Gaussian sea-surface noise; see report
-
-
-def reclaimed_band(dem_cm: np.ndarray, sea: np.ndarray, k: float = K_MAD):
-    """DEMNAS sea-surface band from data: median of z over sea cells, hi = median + k * 1.4826 * MAD."""
-    z = dem_cm[(sea == 1) & (dem_cm != NODATA)] / 100.0
-    med = float(np.median(z))
-    sigma = 1.4826 * float(np.median(np.abs(z - med)))
-    return med, sigma, med - k * sigma, med + k * sigma
-
-
 def header(name, g, dtype, units, nodata, source, epoch, datum="MSL_UHSLC161_unverified"):
     return {"name": name, "width": g["width"], "height": g["height"], "origin_x": g["origin_x"],
             "origin_y": g["origin_y"], "cell_m": g["cell_m"], "crs": CRS, "dtype": dtype, "units": units,
             "nodata": nodata, "vertical_datum": datum, "epoch": epoch, "source": source, "status": "Sintetis"}
 
 
-def merge_sources(dtm_cm: np.ndarray, demnas_cm: np.ndarray):
-    """DTM where it has data, DEMNAS elsewhere. Returns (dem_cm, source codes)."""
-    use_dtm = dtm_cm != NODATA
-    use_dem = ~use_dtm & (demnas_cm != NODATA)
-    dem = np.where(use_dtm, dtm_cm, np.where(use_dem, demnas_cm, NODATA)).astype(np.int16)
-    src = np.where(use_dtm, SRC_DTM, np.where(use_dem, SRC_DEMNAS, SRC_NONE)).astype(np.uint8)
-    return dem, src
+def crop_window(valid_land: np.ndarray) -> tuple[int, int, int, int]:
+    """(r0, r1, c0, c1), end-exclusive: bbox of DTM-valid land; r0 forced to 0 (keep the northern sea edge)."""
+    rows, cols = np.flatnonzero(valid_land.any(1)), np.flatnonzero(valid_land.any(0))
+    if rows.size == 0:
+        raise ValueError("no DTM-valid land cells in the contract grid")
+    return 0, int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1
+
+
+def crop_grid(g: dict, win: tuple[int, int, int, int]) -> dict:
+    r0, r1, c0, c1 = win
+    cell = g["cell_m"]
+    ox, oy = g["origin_x"] + c0 * cell, g["origin_y"] - r0 * cell
+    assert ox % cell == 0 and oy % cell == 0, "origin not on a 10 m multiple"
+    return {"origin_x": ox, "origin_y": oy, "cell_m": cell, "width": c1 - c0, "height": r1 - r0}
+
+
+def aoi_mask(dem_cm: np.ndarray, sea: np.ndarray) -> np.ndarray:
+    """Computable cells = DTM-valid land U sea."""
+    return (dem_cm != NODATA) | (sea == 1)
+
+
+def aoi_polygon_utm(mask: np.ndarray, g: dict, simplify_m: float = SIMPLIFY_M, hole_min_m2: float = HOLE_MIN_M2):
+    """Union of mask cells as (Multi)Polygon in EPSG:32748; holes < hole_min_m2 dropped, then simplified."""
+    tf = Affine(g["cell_m"], 0, g["origin_x"], 0, -g["cell_m"], g["origin_y"])
+    m = mask.astype(np.uint8)
+    polys = [shape(s) for s, v in features.shapes(m, mask=m.astype(bool), transform=tf, connectivity=4) if v == 1]
+    out = []
+    u = unary_union(polys)
+    for p in (u.geoms if u.geom_type == "MultiPolygon" else [u]):
+        holes = [h for h in p.interiors if Polygon(h).area >= hole_min_m2]
+        q = Polygon(p.exterior, holes).simplify(simplify_m, preserve_topology=True)
+        for qq in (q.geoms if q.geom_type == "MultiPolygon" else [q]):
+            if not qq.is_empty:
+                out.append(Polygon(qq.exterior, [h for h in qq.interiors if Polygon(h).area >= hole_min_m2]))
+    return unary_union(out)
+
+
+def write_aoi_boundary(poly_utm, out: Path) -> dict:
+    to_ll = Transformer.from_crs(CRS, "EPSG:4326", always_xy=True)
+    ll = shapely.transform(poly_utm, lambda a: np.c_[to_ll.transform(a[:, 0], a[:, 1])])
+    gj = {"type": "FeatureCollection", "features": [{
+        "type": "Feature",
+        "properties": {"name": "Batas AOI prototipe", "status": "Indikatif",
+                       "rule": (f"Gabungan sel darat bernilai DTM 1,5 m (dirata-rata ke 10 m) dan sel laut terbuka (sea.bin) pada grid terpangkas; "
+                                f"disederhanakan {SIMPLIFY_M:g} m, lubang < 1 ha dihapus.")},
+        "geometry": json.loads(json.dumps(mapping(ll)))}]}
+    # round to 6 decimals (~0.1 m)
+    def rnd(c):
+        return [round(c[0], 6), round(c[1], 6)] if isinstance(c[0], (int, float)) else [rnd(x) for x in c]
+    gj["features"][0]["geometry"]["coordinates"] = rnd(gj["features"][0]["geometry"]["coordinates"])
+    (out / "aoi_boundary.geojson").write_text(json.dumps(gj, ensure_ascii=False))
+    return gj
 
 
 def main(offset_m: float = 0.0, out: Path = OUT) -> dict:
-    g = load_grid()
+    g0 = load_grid()  # contract grid (never read back from dem.json: keeps the run idempotent)
     out.mkdir(parents=True, exist_ok=True)
     if not DTM_PATH.exists():
         raise FileNotFoundError(f"DTM not found: {DTM_PATH} (set SELARAS_DTM)")
-    demnas_cm = to_cm(resample_dem(DEMNAS_PATH, g), offset_m)
-    dtm_cm = to_cm(resample_dem(DTM_PATH, g, src_nodata=DTM_NODATA), offset_m)
-    coast = coast_water_mask(g, RAW / "osm" / "coastline.json")
-    dem_cm, src = merge_sources(dtm_cm, demnas_cm)
-    sea = build_sea(coast, dem_cm)
+    dtm0 = to_cm(resample_dem(DTM_PATH, g0, src_nodata=DTM_NODATA), offset_m)
+    coast0 = coast_water_mask(g0, RAW / "osm" / "coastline.json")
+    sea0 = build_sea(coast0, dtm0)
+    win = crop_window((sea0 == 0) & (dtm0 != NODATA))
+    g = crop_grid(g0, win)
+    r0, r1, c0, c1 = win
+    dem_cm = dtm0[r0:r1, c0:c1].copy()
+    # sea connectivity is re-derived on the cropped grid (components must touch row 0 = the contract's north edge)
+    sea = build_sea(coast0[r0:r1, c0:c1], dem_cm)
     land = sea == 0
     land_n = int(land.sum())
     cell_km2 = (g["cell_m"] / 1000.0) ** 2
+    src = np.where(dem_cm != NODATA, SRC_DTM, SRC_NONE).astype(np.uint8)
 
-    # coverage before reclaimed-nodata (land cells)
-    dtm_land = int((land & (src == SRC_DTM)).sum())
-    demnas_land = int((land & (src == SRC_DEMNAS)).sum())
-    none_land = int((land & (src == SRC_NONE)).sum())
-    # DTM - DEMNAS over overlapping land cells (reported only, never applied)
-    ov = land & (dtm_cm != NODATA) & (demnas_cm != NODATA)
-    d = (dtm_cm[ov].astype(np.int32) - demnas_cm[ov].astype(np.int32)) / 100.0
-    diff = {"cells": int(ov.sum()),
-            "median_m": round(float(np.median(d)), 3) if d.size else None,
-            "p05_m": round(float(np.percentile(d, 5)), 3) if d.size else None,
-            "p95_m": round(float(np.percentile(d, 95)), 3) if d.size else None,
-            "applied_as_correction": False}
-    # DTM over sea.bin cells
-    dsea = dtm_cm[(sea == 1) & (dtm_cm != NODATA)] / 100.0
+    valid_land = land & (dem_cm != NODATA)
+    pct = lambda k: round(100.0 * k / land_n, 2)
+    dsea = dem_cm[(sea == 1) & (dem_cm != NODATA)] / 100.0
     dtm_sea = {"cells": int(dsea.size), "of_sea_cells": int(sea.sum())}
     if dsea.size:
         dtm_sea.update({"min_m": round(float(dsea.min()), 3), "median_m": round(float(np.median(dsea)), 3),
                         "max_m": round(float(dsea.max()), 3)})
-
-    # reclaimed-land rule (METHODS 7.5): DEMNAS-sourced cells only; band from DEMNAS values over sea cells
-    med, sigma, lo, hi = reclaimed_band(demnas_cm, sea)
-    recl = land & (src == SRC_DEMNAS) & (dem_cm <= round(hi * 100))
-    dem_cm[recl] = NODATA
-    src[recl] = SRC_NONE
-    lab, n = ndimage.label(recl, structure=ndimage.generate_binary_structure(2, 1))
-    sizes = np.sort(np.bincount(lab.ravel())[1:])[::-1][:5]
-    nd_pct = 100.0 * int(recl.sum()) / land_n
-    pct = lambda k: round(100.0 * k / land_n, 2)
-    recl_info = {"cells": int(recl.sum()), "km2": round(float(recl.sum() * cell_km2), 3),
-                 "band_m": [round(lo, 3), round(hi, 3)],
-                 "method": (f"band from DEMNAS-only values over sea.bin==1 cells: median={med:.3f} m, "
-                            f"sigma=1.4826*MAD={sigma:.4f} m, band=median+/-{K_MAD:g} sigma; DEMNAS-sourced land cells "
-                            f"(sea==0) with z <= upper bound set to nodata (reclaimed land still at DEMNAS sea level); "
-                            f"DTM-sourced cells (bare-earth) are never nodata'd by this rule; "
-                            f"= {nd_pct:.2f}% of land cells; documented per METHODS 7.5; counted separately from the <5% nodata criterion")}
-    coverage = {"land_cells": land_n, "dtm_pct": pct(dtm_land), "demnas_pct": pct(demnas_land),
-                "none_pct": pct(none_land), "demnas_reclaimed_nodata_pct": round(nd_pct, 2),
-                "note": "percentages of land cells (sea.bin==0) before the reclaimed-land nodata rule; "
-                        "DEMNAS-sourced cells later set to nodata are given code 0 in dem_source.bin"}
-    dem_src = (f"Composite: DTM 1.5 m DKI (DTM_DKI_HYDRO_JALAN_1.5m, hydro-enforced + roads, bare-earth, vertical "
-               f"orthometric per catalog, geoid not confirmed, no MSL tie, epoch unknown) average-resampled to 10 m "
-               f"where it has data ({pct(dtm_land)}% of land cells); DEMNAS fallback (~8 m, vertical datum not verified, "
-               f"average-resampled to 10 m) elsewhere ({pct(demnas_land)}% of land cells, not fit for rob decisions, "
-               f"METHODS 7.5); per-cell source in dem_source.bin. Vertical offset to MSL Jakarta = {offset_m} m "
-               f"(parameter, applied to both sources) - no tie point to MSL UHSLC 161; epoch unknown (not documented); "
-               f"DEMNAS-sourced reclaimed land at DEMNAS sea level set to nodata: {nd_pct:.2f}% of land cells "
-               f"(documented per METHODS 7.5; not applied to DTM cells)")
+    coverage = {"land_cells": land_n, "dtm_pct": pct(int(valid_land.sum())), "none_pct": pct(int((land & (dem_cm == NODATA)).sum())),
+                "note": "percentages of land cells (sea.bin==0) inside the cropped grid; land cells without DTM are nodata (outside the AOI)"}
+    crop_info = {"contract_grid": {k: g0[k] for k in ("origin_x", "origin_y", "width", "height")},
+                 "window_rows_cols": [r0, r1, c0, c1],
+                 "rule": "bbox of DTM-valid land cells, northern edge kept at the contract grid's row 0 (open-sea connectivity); origin on a 10 m multiple"}
+    dem_src = (f"DTM 1.5 m DKI (DTM_DKI_HYDRO_JALAN_1.5m, hydro-enforced + roads, bare-earth, vertical "
+               f"orthometric per catalog, geoid not confirmed, no MSL tie, epoch unknown) average-resampled to 10 m; "
+               f"DTM only, no DEMNAS or other fill. Land cells without DTM (e.g. Bekasi/Tarumajaya side) are nodata = outside the AOI; "
+               f"valid on {coverage['dtm_pct']}% of land cells of the cropped grid. Grid cropped to the DTM-valid land (north edge kept). "
+               f"Vertical offset to MSL Jakarta = {offset_m} m (parameter) - no tie point to MSL UHSLC 161; epoch unknown (not documented). "
+               f"not fit for rob decisions (METHODS 7.5)")
     sea_src = ("OSM natural=coastline, water side (right of way direction), only components 4-connected to AOI north edge. "
                "Inland DEM<0 cells deliberately excluded: sea cells are flood seeds and never count as wet, and "
                "DEM has no MSL tie point so DEM<0 is unreliable")
-    src_src = ("Per-cell provenance of dem.bin: 1 = DTM 1.5 m averaged to 10 m, 2 = DEMNAS fill, 0 = none "
-               "(no data, or DEMNAS reclaimed-land nodata per METHODS 7.5)")
+    src_src = ("Per-cell provenance of dem.bin: 1 = DTM 1.5 m DKI averaged to 10 m (the only source), 0 = none (no DTM data; "
+               "outside the AOI if land)")
     (out / "dem.bin").write_bytes(dem_cm.astype("<i2").tobytes())
     dem_hdr = header("dem", g, "int16", "cm", NODATA, dem_src, None)
-    dem_hdr["reclaimed_nodata"] = recl_info
     dem_hdr["coverage"] = coverage
-    dem_hdr["dtm_minus_demnas_overlap"] = diff
     dem_hdr["dtm_over_sea"] = dtm_sea
+    dem_hdr["crop"] = crop_info
+    dem_hdr["vertical_offset_m"] = offset_m  # parameter applied to every elevation; read by T05 so z0_cm stays consistent
     (out / "dem_source.bin").write_bytes(src.tobytes())
     (out / "dem_source.json").write_text(json.dumps(
         header("dem_source", g, "uint8", "code", None, src_src, None), indent=1, ensure_ascii=False))
@@ -204,13 +219,14 @@ def main(offset_m: float = 0.0, out: Path = OUT) -> dict:
     (out / "sea.json").write_text(json.dumps(
         header("sea", g, "uint8", "bool", None, sea_src, None), indent=1, ensure_ascii=False))
 
-    valid = dem_cm != NODATA
-    v = dem_cm[valid] / 100.0
-    stats = {"min_m": float(v.min()), "median_m": float(np.median(v)), "max_m": float(v.max()),
-             "nodata_land_pct": float(100 * (~valid & land).sum() / land.sum()),  # includes reclaimed
-             "sea_pct": float(100 * sea.mean()), "reclaimed": recl_info, "coverage": coverage,
-             "dtm_minus_demnas_overlap": diff, "dtm_over_sea": dtm_sea, "patches": int(n),
-             "largest_patches_km2": [round(float(x * cell_km2), 3) for x in sizes]}
+    poly = aoi_polygon_utm(aoi_mask(dem_cm, sea), g)
+    write_aoi_boundary(poly, out)
+
+    v = dem_cm[dem_cm != NODATA] / 100.0
+    stats = {"grid": g, "min_m": float(v.min()), "median_m": float(np.median(v)), "max_m": float(v.max()),
+             "valid_land_pct": coverage["dtm_pct"], "sea_pct": float(100 * sea.mean()),
+             "aoi_area_km2": round(poly.area / 1e6, 3), "aoi_polygons": len(getattr(poly, "geoms", [poly])),
+             "coverage": coverage, "dtm_over_sea": dtm_sea, "window": win}
     print(stats)
     return stats
 

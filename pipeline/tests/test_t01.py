@@ -16,29 +16,32 @@ def test_headers_valid_and_sizes():
     for name, nbytes in (("dem", 2), ("sea", 1)):
         h = _hdr(name)
         assert validate.errors(h, "grid") == []
-        assert (h["width"], h["height"], h["cell_m"]) == (1555, 1113, 10)
+        assert h["cell_m"] == 10 and h["width"] <= 1555 and h["height"] <= 1113
+        assert h["origin_x"] % 10 == 0 and h["origin_y"] % 10 == 0
         assert (DATA / f"{name}.bin").stat().st_size == h["width"] * h["height"] * nbytes
     d = _hdr("dem")
     assert d["status"] == "Sintetis" and d["epoch"] is None
     assert d["vertical_datum"] == "MSL_UHSLC161_unverified"
     assert "no tie point" in d["source"] and "not fit for rob decisions" in d["source"]
-    assert "DTM 1.5 m" in d["source"] and "DEMNAS" in d["source"]
+    assert "DTM 1.5 m" in d["source"] and "no DEMNAS" in d["source"]
     s = _hdr("dem_source")
     assert validate.errors(s, "grid") == []
     assert s["units"] == "code" and s["dtype"] == "uint8" and s["nodata"] is None
     assert (DATA / "dem_source.bin").stat().st_size == s["width"] * s["height"]
 
 
-def test_dem_nodata_land_excluding_reclaimed_under_5pct():
+def test_land_valid_only_where_dtm_and_cropped_tight():
     h = _hdr("dem")
     dem = np.fromfile(DATA / "dem.bin", "<i2").reshape(h["height"], h["width"])
     sea = np.fromfile(DATA / "sea.bin", "u1").reshape(h["height"], h["width"])
     land = sea == 0
-    recl = h["reclaimed_nodata"]
-    nd = int((dem[land] == h["nodata"]).sum())
-    assert nd >= recl["cells"] > 0 and recl["band_m"][0] < recl["band_m"][1]
-    assert (nd - recl["cells"]) / land.sum() < 0.05
-    assert "METHODS 7.5" in h["source"] and "EGM2008" not in h["source"]
+    cov = h["coverage"]
+    assert abs(cov["dtm_pct"] + cov["none_pct"] - 100) < 0.05
+    assert (land & (dem != h["nodata"])).sum() > 0
+    # crop is tight: DTM-valid land touches the west, east and south edges of the grid
+    valid = land & (dem != h["nodata"])
+    assert valid[:, 0].any() and valid[:, -1].any() and valid[-1].any()
+    assert "reclaimed_nodata" not in h and "dtm_minus_demnas_overlap" not in h
 
 
 def test_sea_connected_to_north_edge():
@@ -66,33 +69,37 @@ def test_offset_applied():
     assert t01_dem.to_cm(z, 0.5).tolist() == [[173, -32768]]
 
 
-def _arrays():
+def test_dem_source_is_all_dtm():
     h = _hdr("dem")
     shp = (h["height"], h["width"])
     dem = np.fromfile(DATA / "dem.bin", "<i2").reshape(shp)
     src = np.fromfile(DATA / "dem_source.bin", "u1").reshape(shp)
-    sea = np.fromfile(DATA / "sea.bin", "u1").reshape(shp)
-    return h, dem, src, sea
+    assert set(np.unique(src)) <= {0, 1}
+    assert ((src == 1) == (dem != h["nodata"])).all()
+    assert "DEMNAS" not in _hdr("dem_source")["source"].replace("no DEMNAS", "")
 
 
-def test_source_codes_consistent_and_reclaimed_only_demnas():
-    h, dem, src, sea = _arrays()
-    assert set(np.unique(src)) <= {0, 1, 2}
-    assert (dem[src == 0] == h["nodata"]).all()  # code 0 <=> nodata
-    assert (dem[src != 0] != h["nodata"]).all()
-    land = sea == 0
-    cov = h["coverage"]
-    assert abs(cov["dtm_pct"] + cov["demnas_pct"] + cov["none_pct"] - 100) < 0.05
-    # every land nodata cell is a DEMNAS reclaimed cell; DTM cells are never nodata
-    assert not ((src == 1) & (dem == h["nodata"])).any()
-    assert (land & (src == 0)).sum() == h["reclaimed_nodata"]["cells"]
-    assert h["dtm_minus_demnas_overlap"]["applied_as_correction"] is False
-    assert h["dtm_minus_demnas_overlap"]["median_m"] is not None
+def test_aoi_boundary_polygon():
+    gj = json.loads((DATA / "aoi_boundary.geojson").read_text())
+    f = gj["features"][0]
+    assert f["properties"]["name"] == "Batas AOI prototipe" and f["properties"]["status"] == "Indikatif" and f["properties"]["rule"]
+    assert f["geometry"]["type"] in ("Polygon", "MultiPolygon")
+    xs = [c[0] for ring in (f["geometry"]["coordinates"] if f["geometry"]["type"] == "Polygon" else sum(f["geometry"]["coordinates"], [])) for c in ring]
+    assert 106.8 < min(xs) and max(xs) < 107.1  # WGS84 degrees
 
 
-def test_merge_sources_dtm_priority():
-    nd = t01_dem.NODATA
-    dtm = np.array([[100, nd, nd]], dtype=np.int16)
-    dn = np.array([[50, 60, nd]], dtype=np.int16)
-    dem, src = t01_dem.merge_sources(dtm, dn)
-    assert dem.tolist() == [[100, 60, nd]] and src.tolist() == [[1, 2, 0]]
+def test_aoi_polygon_drops_small_holes_and_covers_mask():
+    m = np.ones((40, 40), bool)
+    m[10:12, 10:12] = False   # 4 cells x 100 m2 = 400 m2 < 1 ha hole
+    m[20:35, 20:35] = False   # 225 cells = 2.25 ha hole
+    g = {"origin_x": 0.0, "origin_y": 400.0, "cell_m": 10}
+    p = t01_dem.aoi_polygon_utm(m, g, simplify_m=0.0)
+    assert len(p.interiors) == 1 and abs(p.area - (400 * 400 - 15 * 15 * 100)) < 1
+
+
+def test_crop_window_keeps_north_edge():
+    v = np.zeros((10, 12), bool)
+    v[3:6, 4:9] = True
+    assert t01_dem.crop_window(v) == (0, 6, 4, 9)
+    g = t01_dem.crop_grid({"origin_x": 100.0, "origin_y": 500.0, "cell_m": 10, "width": 12, "height": 10}, (0, 6, 4, 9))
+    assert g == {"origin_x": 140.0, "origin_y": 500.0, "cell_m": 10, "width": 5, "height": 6}

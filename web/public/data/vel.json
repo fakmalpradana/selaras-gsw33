@@ -1,6 +1,6 @@
 {
  "name": "vel",
- "width": 1555,
+ "width": 926,
  "height": 1113,
  "origin_x": 709130.0,
  "origin_y": 9328700.0,
@@ -12,13 +12,13 @@
  "vertical_datum": "MSL_UHSLC161_na",
  "epoch": null,
  "status": "Nyata",
- "source": "Kecepatan vertikal, negatif = turun. Lapadat & Hanssen InSAR 3D RUM velocities 2014-2025 (4TU, doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 v3), komponen Up, EPSG:23830 -> EPSG:32748; Sunda Plate Fixed Frame, hanya komponen vertikal datum yang sudah diterapkan penyedia (tidak diterapkan ulang). Metode: IDW pangkat 2, radius 675 m (=1,5x spasi RUM 450 m); sel di luar radius diisi median titik RUM dalam poligon kelurahan (DKI) / OSM admin_level 7 (tingkat 1); lalu IDW radius 1350 m (3x spasi RUM, tingkat 2); sisanya nodata. Cakupan: langsung 72.0%, isian zona 3.1%, isian IDW1350 12.4%, nodata 12.4%.",
+ "source": "Kecepatan vertikal, negatif = turun. Lapadat & Hanssen InSAR 3D RUM velocities 2014-2025 (4TU, doi:10.4121/39e7a39c-d305-425f-b238-1f3a4271dda9 v3), komponen Up, EPSG:23830 -> EPSG:32748; Sunda Plate Fixed Frame, hanya komponen vertikal datum yang sudah diterapkan penyedia (tidak diterapkan ulang). Metode: IDW pangkat 2, radius 675 m (=1,5x spasi RUM 450 m); sel di luar radius diisi median titik RUM dalam poligon kelurahan (DKI) / OSM admin_level 7 (tingkat 1); lalu IDW radius 1350 m (3x spasi RUM, tingkat 2); sisanya nodata. Cakupan: langsung 74.8%, isian zona 5.3%, isian IDW1350 6.8%, nodata 13.1%.",
  "vel_status": {
-  "direct_pct": 72.008,
-  "zone_fill_pct": 3.144,
-  "idw1350_fill_pct": 12.445,
-  "nodata_pct": 12.404,
-  "nodata_land_pct": 4.983,
+  "direct_pct": 74.789,
+  "zone_fill_pct": 5.279,
+  "idw1350_fill_pct": 6.84,
+  "nodata_pct": 13.092,
+  "nodata_land_pct": 0.971,
   "method": "IDW p=2 r=675 m (direct); median of RUM points per kelurahan/desa polygon (zone); IDW p=2 r=1350 m (idw1350); else nodata. land = sea.bin==0"
  }
 }

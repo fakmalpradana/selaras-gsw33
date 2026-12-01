@@ -1,12 +1,12 @@
-import { Cartesian3, Color, Ion, Rectangle, Viewer } from 'cesium';
+import { Cartesian3, Ion, Rectangle, Viewer } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './ui/style.css';
-import { AOI } from './core/aoi';
+import { AOI, setGrid } from './core/aoi';
 import { isListed, loadAssets, loadExposureAssets, loadGrid } from './core/loader';
 import { seedStructures, store } from './state';
 import { buildLayout } from './ui/layout';
-import { getTheme, initTheme, onThemeChange, themeColors } from './ui/theme';
+import { getTheme, initTheme, onThemeChange } from './ui/theme';
 import { applyBasemap } from './ui/basemap';
 import { initRob } from './modules/rob';
 import { initGauge } from './modules/rob/gauge';
@@ -15,6 +15,7 @@ import { initExposure } from './modules/exposure';
 import { initProfile } from './modules/profile';
 import { initInspector } from './modules/inspector';
 import { initLayers } from './modules/layers';
+import { initAoi } from './modules/aoi';
 import { initSummary } from './modules/summary';
 import { initData } from './modules/data';
 import { analysis } from './modules/analysis';
@@ -39,7 +40,7 @@ const viewer = new Viewer(layout.cesiumHost, {
   useDefaultRenderLoop: false,
 });
 applyBasemap(viewer, getTheme());
-const aoiRect = Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north);
+let aoiRect = Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north);
 let framed = false;
 layout.onView((v) => {
   if (v === 'peta') {
@@ -63,6 +64,8 @@ loadAssets().then(async (assets) => {
   if (isListed(assets.datasets, 'dem_source.bin')) {
     try { assets.grids.dem_source = await loadGrid('dem_source'); } catch { /* optional layer: toggle stays hidden */ }
   }
+  // Grid placement (dem.json) -> lon/lat bbox of its corners; every module maps cells through UTM 48S (core/geo).
+  if (assets.grids.dem) { setGrid(assets.grids.dem.header); aoiRect = Rectangle.fromDegrees(AOI.west, AOI.south, AOI.east, AOI.north); framed = false; if (layout.currentView() === 'peta') { framed = true; viewer.camera.setView({ destination: aoiRect }); } }
   layout.setAssets(assets);
   initAbout(assets.datasets);
   if (assets.structures) seedStructures(assets.structures.features);
@@ -73,7 +76,8 @@ loadAssets().then(async (assets) => {
   analysis.init(assets, exposure?.data ?? null);
   const profile = initProfile(viewer, layout.profile, assets);
   const layers = initLayers(viewer, layout.layers, assets);
-  const inspector = initInspector(viewer, layout.inspector.box, assets);
+  const aoiLayer = initAoi(viewer, layout.layers, assets);
+  const inspector = initInspector(viewer, layout.inspector.box, assets, exposure);
   initGauge(layout, assets);
 
   const summary = initSummary(layout.views.ringkasan, { assets, buildings: exposure?.data ?? null, openUpload: () => { layout.openUpload(); } });
@@ -82,12 +86,10 @@ loadAssets().then(async (assets) => {
     assets, buildings: exposure?.data ?? null, attrs: exposure?.attrs ?? null,
     openUpload: () => { layout.openUpload(); },
     exportStructures: () => { if (!layout.gsw.exportBtn.disabled) layout.gsw.exportBtn.click(); },
-    flyTo(lon, lat) {
-      window.setTimeout(() => {
-        flyTo(Cartesian3.fromDegrees(lon, lat, 700));
-        viewer.entities.removeById('selaras-fly-marker');
-        viewer.entities.add({ id: 'selaras-fly-marker', position: Cartesian3.fromDegrees(lon, lat), point: { pixelSize: 12, color: Color.TRANSPARENT, outlineColor: Color.fromCssColorString(themeColors().accent), outlineWidth: 3 } });
-      }, 60);
+    geom: exposure?.geom ?? null,
+    exporter: exposure?.exporter ?? null,
+    flyToBuilding(i) {
+      window.setTimeout(() => { viewer.resize(); inspector.showBuilding(i); exposure?.lod1?.flyTo(i); }, 60);
     },
   });
   layout.onView((v) => { if (v === 'ringkasan') summary.onShow(); if (v === 'data') data.onShow(); });
@@ -96,7 +98,7 @@ loadAssets().then(async (assets) => {
   onThemeChange((t) => {
     applyBasemap(viewer, t);
     rob.refreshTheme(); gsw.refreshTheme(); exposure?.refreshTheme(); profile.refreshTheme();
-    layers.refreshTheme(); inspector.refreshTheme(); summary.refreshTheme();
+    layers.refreshTheme(); aoiLayer.refreshTheme(); inspector.refreshTheme(); summary.refreshTheme();
     viewer.scene.requestRender();
   });
 

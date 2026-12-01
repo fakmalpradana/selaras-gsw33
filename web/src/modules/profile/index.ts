@@ -4,7 +4,7 @@ import {
   Cartesian3, Cartographic, Color, Math as CMath, ScreenSpaceEventHandler, ScreenSpaceEventType, type Entity, type Viewer,
 } from 'cesium';
 import Chart from 'chart.js/auto';
-import { AOI } from '../../core/aoi';
+import { AOI, GRID } from '../../core/aoi';
 import type { Assets } from '../../core/loader';
 import { gOfT } from '../../core/projections';
 import { store } from '../../state';
@@ -126,7 +126,7 @@ export function initProfile(viewer: Viewer, panel: ProfilePanel, assets: Assets)
 
   function setLine(a: LonLat, b: LonLat): void {
     line = [a, b];
-    samples = sampleLine(lonLatToGrid(a, AOI, W, H), lonLatToGrid(b, AOI, W, H), W, H, cell_m);
+    samples = sampleLine(lonLatToGrid(a, GRID), lonLatToGrid(b, GRID), W, H, cell_m);
     drawMarkers(a, b);
     panel.drawer.hidden = false;
     refresh();

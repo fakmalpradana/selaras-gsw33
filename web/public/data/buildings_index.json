@@ -1,5 +1,5 @@
 {
- "count": 186366,
+ "count": 178183,
  "fields": [
   {
    "name": "cell",
@@ -15,16 +15,16 @@
   }
  ],
  "layout": "row-packed, little-endian, no padding, 10 bytes/row (cell u4, pop_share f4, kel u2)",
- "cell_index": "row*width+col on the AOI grid (dem.json); centroid of footprint clipped to AOI",
- "kel_zero": "kel 0 = centroid outside known DKI kelurahan (e.g. Bekasi side); pop_share = 0",
- "pop_share_rule": "footprint area / total footprint area of its kelurahan buildings inside the AOI; sums to 1 over buildings inside the AOI. Kelurahan population inside the AOI = kel pop x aoi_area_frac (buildings_kel.json; uniform-area assumption), then x pop_share per building (METHODS 5)",
- "source": "© OpenStreetMap contributors (ODbL), Overpass 2026-11-26; kelurahan boundaries: kelurahan_dki.geojson (DKI, supplied by owner); z0_cm from dem.bin, v_mm from vel.bin",
+ "cell_index": "row*width+col on the AOI grid (dem.json); cell of the footprint centroid (valid cell: DTM data and not sea)",
+ "kel_zero": "kel 0 = di luar poligon kelurahan DKI (centroid tidak berada di dalam poligon kelurahan mana pun); pop_share = 0",
+ "pop_share_rule": "footprint area / total footprint area of its kelurahan buildings inside the AOI; sums to 1 over buildings inside the AOI. Kelurahan population inside the AOI = kel pop x aoi_area_frac (buildings_kel.json; uniform-area assumption; AOI = valid cells: DTM land + sea, unsimplified), then x pop_share per building (METHODS 5)",
+ "source": "Dinas Cipta Karya, Tata Ruang dan Pertanahan (CKTRP) DKI Jakarta, ekstraksi tapak bangunan (shp tiles, EPSG:32748); kelurahan boundaries: kelurahan_dki.geojson (DKI, supplied by owner); z0_cm = mean of the 1.5 m DTM under the footprint, v_mm from vel.bin",
  "status": "Indikatif",
  "notes": [
   "Population data not available: no population.json; pop_share only.",
-  "Height: only explicit OSM `height` (m) is used; METHODS.md gives no per-floor value so building:levels is NOT converted and height stays null otherwise.",
-  "Counts: total 186366, with explicit height 22, levels-only (height null) 1504, kel 0 46518, z0 nodata 0, v nodata 2306.",
-  "OSM completeness varies; footprints are not an official register."
+  "Height (m above ground, attribute BHM_mean, else OHM_mean, else DSM_mean minus ground); no default value; <= 0 or > 300 m = unknown (height_dm -1). Source per building in buildings_meta.bin.",
+  "Counts: total 178183, with height 177155, by source {'BHM_mean': 111603, 'OHM_mean': 21073, 'DSM-DTM': 44479, 'unknown': 1028}, kel 0 145, z0 nodata 0, v nodata 0.",
+  "Footprints are an extraction product (not an official cadastral register); attribute schemas differ per tile."
  ],
  "attrs_sidecar": {
   "file": "buildings_attrs.bin",
@@ -52,14 +52,52 @@
   ]
  },
  "stats": {
-  "parsed": 186366,
-  "total": 186366,
-  "with_height": 22,
-  "levels_only_no_height": 1504,
-  "kel0": 46518,
-  "dki": 139848,
+  "tiles_total": 2738,
+  "tiles_intersecting": 331,
+  "tiles_with_buildings": 331,
+  "features_read": 189550,
+  "non_polygon_dropped": 1,
+  "repaired_make_valid": 18,
+  "duplicates_dropped": 26,
+  "after_dedupe": 189523,
+  "dropped_cell_invalid_or_outside": 11340,
+  "total": 178183,
+  "kel0": 145,
+  "dki": 178038,
+  "height_by_source": {
+   "BHM_mean": 111603,
+   "OHM_mean": 21073,
+   "DSM-DTM": 44479,
+   "unknown": 1028
+  },
+  "unknown_no_source_value": 295,
+  "unknown_rejected_by_sanity_rule": 733,
+  "with_height": 177155,
+  "z0_footprint_pass2_all_touched": 289,
+  "z0_centroid_or_cell_fallback": 0,
+  "z0_dem_cell_fallback": 0,
+  "rings_over_tolerance": 28,
+  "multipart": 224,
   "z0_nodata": 0,
-  "v_nodata": 2306,
-  "kel_count_used": 23
+  "v_nodata": 0,
+  "kel_count_used": 23,
+  "seconds": 8.9,
+  "height_percentiles_m": {
+   "BHM_mean": {
+    "p5": 2.74,
+    "p50": 5.02,
+    "p95": 10.66
+   },
+   "OHM_mean": {
+    "p5": 2.93,
+    "p50": 5.02,
+    "p95": 9.15
+   },
+   "DSM-DTM": {
+    "p5": 2.33,
+    "p50": 4.62,
+    "p95": 10.85
+   }
+  }
  }
 }

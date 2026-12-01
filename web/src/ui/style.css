@@ -252,7 +252,7 @@ ul.missing li { padding: 2px 0; font-size: 12px; }
 .empty-card b { font-size: 20px; }
 .empty-card p { max-width: 56ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .vlist { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
-.vhead, .vrow { display: grid; grid-template-columns: 76px minmax(150px, 1.4fr) 100px 110px 120px 130px; gap: 8px; align-items: center; padding: 0 14px; font-size: 14px; }
+.vhead, .vrow { display: grid; grid-template-columns: 124px minmax(150px, 1.3fr) 140px 90px 120px 130px; gap: 8px; align-items: center; padding: 0 14px; font-size: 14px; }
 .vhead { background: var(--s1); min-height: 40px; font-size: 12px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--ink); }
 .vhead > :nth-child(n+3), .vrow > :nth-child(n+3) { text-align: right; }
 .vscroll { height: 480px; overflow-y: auto; position: relative; }
@@ -282,9 +282,9 @@ ul.missing li { padding: 2px 0; font-size: 12px; }
   .page-head h1 { font-size: 26px; }
   .tools input, .tools select { width: 100%; }
   .tools label { flex: 1 1 160px; }
-  .vhead, .vrow { grid-template-columns: 64px minmax(120px, 1fr) 90px 100px 110px 120px; }
+  .vhead, .vrow { grid-template-columns: 112px minmax(120px, 1fr) 130px 80px 110px 120px; }
   .vlist { overflow-x: auto; }
-  .vhead, .vscroll .vspacer { min-width: 720px; }
+  .vhead, .vscroll .vspacer { min-width: 760px; }
   .tblwrap, .tblscroll { max-width: 100%; }
   /* touch: 16 px inputs (no iOS zoom on focus), 44 px targets */
   select, input[type='number'], input[type='search'], input[type='text'] { font-size: 16px; height: 44px; }
@@ -396,3 +396,11 @@ ul.missing li { padding: 2px 0; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* v3: LOD1 sub-option, map toast, credit */
+.lyr-sub { padding-left: 26px; display: flex; flex-direction: column; gap: 2px; }
+.maptoast { left: 50%; transform: translateX(-50%); top: 16px; max-width: min(520px, calc(100% - 24px)); padding: 10px 14px; font-size: 13px; font-weight: 600; border-color: var(--danger); color: var(--ink); }
+.legendov .credit { font-size: 11px; color: var(--muted); }
+
+.tools label.check { flex-direction: row; align-items: center; height: 36px; font-size: 14px; font-weight: 500; color: var(--ink); gap: 8px; }
+.tools label.check input { width: 16px; }

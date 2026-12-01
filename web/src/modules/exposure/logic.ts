@@ -1,5 +1,5 @@
 // Pure logic for the exposure module (METHODS §5). No DOM, no Cesium; shared by the flood worker and the UI.
-import { gridToLonLat, type Bounds, type LonLat } from '../gsw/logic';
+import { gridToLonLat, type GridRef, type Pt } from '../../core/geo';
 
 export interface PackedField { name: string; dtype: string; nodata?: number }
 
@@ -128,11 +128,11 @@ export function exposedPopulation(
   return sum;
 }
 
-/** Cell index -> lon/lat of the cell centre, with the same affine grid<->lon/lat mapping used by the flood layer and GSW. */
-export function cellCentreLonLat(cell: number, b: Bounds, W: number, H: number): LonLat {
-  const col = cell % W;
-  const row = (cell - col) / W;
-  return gridToLonLat(col + 0.5, row + 0.5, b, W, H);
+/** Cell index -> lon/lat of the cell centre, through the shared UTM grid<->lon/lat mapping (core/geo). */
+export function cellCentreLonLat(cell: number, g: GridRef): Pt {
+  const col = cell % g.width;
+  const row = (cell - col) / g.width;
+  return gridToLonLat(col + 0.5, row + 0.5, g);
 }
 
 /**
