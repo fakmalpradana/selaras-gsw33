@@ -106,7 +106,7 @@ Jika T10 belum PASS: hitung 3 skenario GSW di depan (precompute) dan tampilkan s
 
 ## Gelombang 3 (04.15–06.00)
 
-### [~] T14 Integrasi & deploy (sesi utama + sonnet-coder)
+### [x] T14 Integrasi & deploy (sesi utama + sonnet-coder)
 - Badge status semua layer, legenda, halaman tentang + keterbatasan, preset demo (tombol "Skenario demo 1–3").
 - Build produksi, deploy, uji di Chrome + layar 1366×768 (Zoom share).
 **Terima:** URL publik; `npm run smoke` (Playwright) memotret 2026/2050/2100 dengan dan tanpa GSW tanpa error konsol.
@@ -126,3 +126,5 @@ Jika T10 belum PASS: hitung 3 skenario GSW di depan (precompute) dan tampilkan s
 - [ ] T21 Pita ketidakpastian Monte Carlo (σ_DTM, σ_v, SLR p17–p83)
 - [ ] T22 η dari analisis nilai ekstrem (GEV) residu pasut
 - [ ] T23 Perluasan AOI ke Babelan bila LiDAR/batimetri BOPPJ tersedia
+
+- Deploy produksi: https://selaras-33.vercel.app (Vercel, statis, 1 Des 2026).
